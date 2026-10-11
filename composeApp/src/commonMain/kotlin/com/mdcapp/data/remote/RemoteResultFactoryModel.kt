@@ -11,7 +11,8 @@ data class RemoteResultFactoryModel(
     @SerialName("Marcas") val branchList: List<String> = emptyList(),
     @SerialName("Condiciones") val paymentsTypes: Map<String, Map<String, String>> = emptyMap(),
     @SerialName("ComisionBase") val defaultCommission: Double = 0.0,
-    @SerialName("ComisionesSegmento") val segmentCommissions: Map<String, Double> = emptyMap()
+    @SerialName("ComisionesSegmento") val segmentCommissions: Map<String, Double> = emptyMap(),
+    @SerialName("searchTerms") val searchTerms: List<String> = emptyList()
 )
 
 fun RemoteResultFactoryModel.toFactoryDomain() = FactoryModel(
@@ -19,7 +20,8 @@ fun RemoteResultFactoryModel.toFactoryDomain() = FactoryModel(
     branchList = branchList,
     paymentType = paymentsTypes.toPaymentConditions(),
     defaultCommission = defaultCommission,
-    segmentCommissions = segmentCommissions
+    segmentCommissions = segmentCommissions,
+    searchTerms = searchTerms
 )
 
 fun FactoryModel.toFactoryRemote() = RemoteResultFactoryModel(
@@ -27,7 +29,8 @@ fun FactoryModel.toFactoryRemote() = RemoteResultFactoryModel(
     branchList = branchList,
     paymentsTypes = paymentType.toRemoteMap(),
     defaultCommission = defaultCommission,
-    segmentCommissions = segmentCommissions
+    segmentCommissions = segmentCommissions,
+    searchTerms = searchTerms
 )
 
 fun Map<String, Map<String, Any>>.toPaymentConditions(): List<PaymentCondition> {

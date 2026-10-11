@@ -14,7 +14,8 @@ data class RemoteResultClientModel(
     @SerialName("Direccion Fiscal") val taxAddress: String = "",
     @SerialName("Email") val email: String = "",
     @SerialName("Telefono") val phone: String = "",
-    @SerialName("Localidad") val city: String = ""
+    @SerialName("Localidad") val city: String = "",
+    @SerialName("searchTerms") val searchTerms: List<String> = emptyList()
 )
 
 fun RemoteResultClientModel.toClientDomain() =
@@ -27,7 +28,8 @@ fun RemoteResultClientModel.toClientDomain() =
         taxAddress = taxAddress,
         email = email,
         phone = phone,
-        city = city
+        city = city,
+        searchTerms = searchTerms
     )
 
 fun ClientModel.toClientRemote() =
@@ -40,5 +42,6 @@ fun ClientModel.toClientRemote() =
         taxAddress = taxAddress,
         email = email,
         phone = phone,
-        city = city
+        city = city,
+        searchTerms = searchTerms
     )

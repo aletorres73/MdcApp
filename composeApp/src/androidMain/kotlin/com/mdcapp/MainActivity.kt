@@ -7,6 +7,7 @@ import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.mdcapp.domain.config.AppConfig
 import com.mdcapp.domain.logic.SharedDocument
 import com.mdcapp.domain.logic.SharedDocumentHandler
 import com.mdcapp.ui.PlatformNavigation
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        if (!AppConfig.IS_FILE_UPLOAD_ENABLED) return
         if (intent?.action == Intent.ACTION_SEND) {
             val uri: Uri? =
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {

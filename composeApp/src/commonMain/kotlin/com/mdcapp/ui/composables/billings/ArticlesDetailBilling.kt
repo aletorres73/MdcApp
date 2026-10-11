@@ -40,7 +40,7 @@ fun ArticlesDetailBilling(
             Text(text = "Color", style = styleTitle)
             billingArticles.forEach { article ->
                 Text(
-                    text = article.color,
+                    text = article.variant,
                     style = styleArticle
                 )
             }
@@ -51,7 +51,7 @@ fun ArticlesDetailBilling(
             Text(text = "Pares pedidos", style = styleTitle)
             billingArticles.forEach { article ->
                 Text(
-                    text = article.pairs.toString(),
+                    text = article.quantity.toString(),
                     style = styleArticle
                 )
             }

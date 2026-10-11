@@ -54,9 +54,11 @@ sealed class AppRoute(val route: String) {
     data object InvoicesPaged : AppRoute("InvoicesPaged")
     data object Commissions : AppRoute("Commissions")
     data object Agenda : AppRoute("Agenda")
+    data object CatalogArticles : AppRoute("CatalogArticles")
     data object Profile : AppRoute("Profile")
     data object SubscriptionStatus : AppRoute("SubscriptionStatus")
     data object PaymentHistory : AppRoute("PaymentHistory")
+    data object PaymentReceiptView : AppRoute("PaymentReceiptView")
 
     data class Invoices(val clientId: String) : AppRoute("Invoices") {
         companion object {

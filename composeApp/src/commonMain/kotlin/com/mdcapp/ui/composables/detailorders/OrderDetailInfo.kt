@@ -113,10 +113,13 @@ fun OrderDetailInfo(
                     OrderInfoRow(label = "Segmento", value = state.buyOrder.branch)
                 }
                 OrderInfoRow(label = "Condición", value = state.buyOrder.paymentCondition)
-                OrderInfoRow(label = "Comentarios", value = state.buyOrder.comments)
+                OrderInfoRow(
+                    label = "Notas",
+                    value = state.buyOrder.comments.ifBlank { "Sin notas" }
+                )
                 OrderInfoRow(
                     label = "Fecha de Carga",
-                    value = state.buyOrder.loadedDate.toFormattedDate()
+                    value = (if (state.buyOrder.loadedDate > 0) state.buyOrder.loadedDate else state.buyOrder.timeStamp).toFormattedDate()
                 )
             }
         )

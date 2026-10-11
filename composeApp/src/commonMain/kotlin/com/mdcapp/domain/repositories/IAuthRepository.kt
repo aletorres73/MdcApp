@@ -12,4 +12,6 @@ interface IAuthRepository {
     fun isUserLoggedIn(): Boolean
     suspend fun reauthenticate(password: String)
     suspend fun updatePassword(newPassword: String)
+    suspend fun sendEmailVerification()
+    suspend fun checkIsEmailVerified(): Boolean
 }

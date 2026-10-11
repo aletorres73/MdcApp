@@ -1,5 +1,6 @@
 package com.mdcapp.ui.viewmodels.invoices
 
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -161,8 +162,22 @@ class InvoicesPagedViewModel(
         }
     }
 
+    fun onQueryChange(tfv: TextFieldValue) {
+        val safeSelection = TextRange(
+            tfv.selection.start.coerceIn(0, tfv.text.length),
+            tfv.selection.end.coerceIn(0, tfv.text.length)
+        )
+        _searchQuery.value = tfv.copy(selection = safeSelection)
+    }
+
     fun onQueryChange(value: String) {
-        _searchQuery.value = TextFieldValue(value)
+        val current = _searchQuery.value
+        if (current.text != value) {
+            _searchQuery.value = TextFieldValue(
+                text = value,
+                selection = TextRange(value.length)
+            )
+        }
     }
 
     fun setSearchMode(enabled: Boolean) {

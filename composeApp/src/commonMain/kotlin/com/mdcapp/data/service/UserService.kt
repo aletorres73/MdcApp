@@ -1,6 +1,5 @@
 package com.mdcapp.data.service
 
-import com.mdcapp.data.remote.RemotePaymentInfo
 import com.mdcapp.data.remote.RemoteResultUserModel
 import com.mdcapp.data.remote.toDomain
 import com.mdcapp.data.remote.toRemote
@@ -26,15 +25,44 @@ class UserService(
     private val userPath
         get() = userId?.let { "users/$it" }
 
+    suspend fun isEmailRegistered(email: String): Boolean {
+        val trimmed = email.trim()
+        if (trimmed.isBlank()) return false
+        return try {
+            val query = com.mdcapp.domain.repositories.DatabaseQuery(
+                filters = listOf(
+                    com.mdcapp.domain.repositories.Filter(
+                        field = "email",
+                        operator = "EQUAL",
+                        value = trimmed
+                    )
+                )
+            )
+            val users = db.getCollection("users", RemoteResultUserModel.serializer(), query)
+            val exists = users.isNotEmpty()
+            println("🔍 [MDC_SESSION] UserService.isEmailRegistered('$trimmed') -> $exists (found ${users.size} docs)")
+            exists
+        } catch (e: Exception) {
+            println("⚠️ [MDC_SESSION] Error checking if email exists in Firestore: ${e.message}")
+            false
+        }
+    }
+
     suspend fun getPaymentInfo(): PaymentInfo {
         return try {
-            val docs =
-                db.getCollection("appConfig/android/payment_info", RemotePaymentInfo.serializer())
-            val data = docs.firstOrNull()
-            data?.let {
-                it.toDomain()
-                    .copy(id = it.id.ifEmpty { "payment_info" }) // Ajuste manual de ID si es necesario
-            } ?: PaymentInfo()
+            val config = db.getDocument(
+                "appConfig/android/subscription_config/current",
+                com.mdcapp.domain.entities.RemoteSubscriptionConfig.serializer()
+            )
+            val info = config?.paymentInfo
+            PaymentInfo(
+                id = "current",
+                alias = info?.alias ?: "",
+                cbu = info?.cbu ?: "",
+                titular = info?.titular ?: "",
+                amount = 0.0,
+                supportEmail = info?.supportEmail ?: ""
+            )
         } catch (e: Exception) {
             println("Error fetching payment info: ${e.message}")
             PaymentInfo()
@@ -55,7 +83,7 @@ class UserService(
                 .map { doc ->
                     val remoteUser: RemoteResultUserModel? = doc
                     val profile: UserModel? = remoteUser?.toDomain()
-                    println("🔑 [MDC_SESSION] UserService.observeUserProfile emission -> profile: ${profile?.email}, expiresAt: ${profile?.subscriptionExpiresAt}, isManuallyEnabled: ${profile?.isManuallyEnabled}")
+                    println("🔑 [MDC_SESSION] UserService.observeUserProfile emission -> email: ${profile?.email}, raw appType: '${remoteUser?.appType}', domain appType: '${profile?.appType}', expiresAt: ${profile?.subscriptionExpiresAt}")
                     profile
                 }
         }
@@ -70,9 +98,10 @@ class UserService(
             val data = db.getDocument(path, RemoteResultUserModel.serializer())
             val profile = data?.toDomain() ?: UserModel(
                 uid = userId ?: "",
-                email = authService.currentUser?.email ?: ""
+                email = authService.currentUser?.email ?: "",
+                appType = ""
             )
-            println("🔑 [MDC_SESSION] UserService.getUserProfile() success -> profile: ${profile.email}")
+            println("🔑 [MDC_SESSION] UserService.getUserProfile() success -> email: ${profile.email}, raw appType: '${data?.appType}', final appType: '${profile.appType}'")
             profile
         } catch (e: Exception) {
             println("❌ [MDC_SESSION] Error fetching user profile: ${e.message}")
@@ -87,21 +116,33 @@ class UserService(
         db.setDocument(path, user.copy(uid = id).toRemote(), RemoteResultUserModel.serializer())
     }
 
-    suspend fun uploadReceipt(imageBytes: ByteArray, paymentInfo: PaymentInfo): String {
+    suspend fun uploadReceipt(
+        fileBytes: ByteArray,
+        paymentInfo: PaymentInfo,
+        mimeType: String = "image/jpeg",
+        amount: Double = 0.0,
+        planTier: String = "",
+        billingCycle: String = "MONTHLY"
+    ): String {
         val id = userId ?: return ""
         val timestamp = System.currentTimeMillis()
-        val fileName = "receipts/$id/$timestamp.jpg"
-        storage.uploadFile(fileName, imageBytes)
+        val extension = if (mimeType.contains("pdf", ignoreCase = true)) "pdf" else "jpg"
+        val fileName = "receipts/$id/$timestamp.$extension"
+        storage.uploadFile(fileName, fileBytes)
 
         val currentUser = getUserProfile() ?: return ""
+        val finalAmount = if (amount > 0) amount else paymentInfo.amount
 
         val newPayment = PaymentEntry(
             date = timestamp,
-            amount = paymentInfo.amount,
+            amount = finalAmount,
             status = "PENDIENTE",
             receiptRef = fileName,
             paymentInfoId = paymentInfo.id,
-            paymentId = 0L
+            paymentId = 0L,
+            reason = "Comprobante enviado. En proceso de verificación automática...",
+            planTier = planTier,
+            billingCycle = billingCycle
         )
 
         val updatedHistory = currentUser.paymentHistory + newPayment

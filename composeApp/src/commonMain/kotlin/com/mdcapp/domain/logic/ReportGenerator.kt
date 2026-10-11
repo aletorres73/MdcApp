@@ -18,7 +18,7 @@ object ReportGenerator {
         sb.append("\n📦 *Detalle del Pedido:*\n")
 
         order.articles.forEach { article ->
-            sb.append("• ${article.name} (${article.color}): ${article.pairs} pares\n")
+            sb.append("• ${article.name} (${article.variant}): ${article.quantity} bultos/un.\n")
         }
 
         if (order.comments.isNotEmpty()) {
@@ -26,7 +26,7 @@ object ReportGenerator {
         }
 
         sb.append("----------------------------\n")
-        sb.append("Generado por MDCapp")
+        sb.append("Generado por MDCapp_shoes")
         return sb.toString()
     }
 

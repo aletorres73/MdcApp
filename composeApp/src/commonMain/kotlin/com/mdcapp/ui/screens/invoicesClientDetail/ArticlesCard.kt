@@ -80,8 +80,8 @@ fun ArticlesCard(
                         ) {
                             val align = TextAlign.Start
                             TableCell(a.name, modifier = Modifier.weight(0.25f), align)
-                            TableCell(a.color, modifier = Modifier.weight(0.35f), align)
-                            TableCell("${a.pairs}", modifier = Modifier.weight(0.2f), align)
+                            TableCell(a.variant, modifier = Modifier.weight(0.35f), align)
+                            TableCell("${a.quantity}", modifier = Modifier.weight(0.2f), align)
                             TableCell("$${a.value}", modifier = Modifier.weight(0.2f))
                         }
                     }

@@ -56,7 +56,9 @@ data class RemoteResultOrder(
     var calendar: String? = "", // verificación
     @Serializable(with = FirestoreDateSerializer::class)
     @SerialName("Plazo")
-    var date: Long = 0L
+    var date: Long = 0L,
+    @SerialName("searchTerms")
+    var searchTerms: List<String> = emptyList()
 )
 
 fun RemoteResultOrder.toOrderDomain() = OrderModel(
@@ -82,5 +84,6 @@ fun RemoteResultOrder.toOrderDomain() = OrderModel(
     documents = documents,
     checked = checked,
     calendar = calendar,
-    date = date
+    date = date,
+    searchTerms = searchTerms
 )

@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -80,7 +81,13 @@ fun PaymentsRegister(
                         .fillMaxWidth()
                         .wrapContentHeight(),
                     value = inputPay,
-                    onValueChange = { newValue -> inputPay = newValue },
+                    onValueChange = { newValue ->
+                        val safeSelection = TextRange(
+                            newValue.selection.start.coerceIn(0, newValue.text.length),
+                            newValue.selection.end.coerceIn(0, newValue.text.length)
+                        )
+                        inputPay = newValue.copy(selection = safeSelection)
+                    },
                     label = { Text("Ingresar monto") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     prefix = { Text("$") },

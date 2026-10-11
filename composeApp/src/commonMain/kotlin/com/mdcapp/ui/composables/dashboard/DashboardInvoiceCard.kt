@@ -45,6 +45,8 @@ fun DashboardInvoiceCard(
     modifier: Modifier = Modifier
 ) {
     val statusColor = getBillingStatusColor(invoice.stateBilling)
+    val docTypePrefix = invoice.type.ifBlank { "Factura" }
+    val docTitle = "$docTypePrefix ${invoice.billingNumber}"
 
     Card(
         onClick = { onInvoiceClick(invoice) },
@@ -70,7 +72,7 @@ fun DashboardInvoiceCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "#${invoice.billingNumber}",
+                        text = docTitle,
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp

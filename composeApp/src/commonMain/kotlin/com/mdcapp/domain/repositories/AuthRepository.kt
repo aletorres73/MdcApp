@@ -14,12 +14,14 @@ class AuthRepository(
         println("🚨 [MDC_SESSION] AuthRepository.logout() requested")
         authService.signOut()
     }
+
     fun observeAuthState() = authService.observeAuthState()
     fun isLogged(): Boolean {
         val logged = authService.isUserLoggedIn()
         println("🔑 [MDC_SESSION] AuthRepository.isLogged() -> $logged")
         return logged
     }
+
     fun getCurrentUser() = authService.currentUser
     fun getUserId() = authService.currentUser?.uid
 
@@ -27,5 +29,7 @@ class AuthRepository(
     suspend fun saveUserProfile(user: UserModel) = userService.saveUserProfile(user)
     suspend fun reauthenticate(password: String) = authService.reauthenticate(password)
     suspend fun updatePassword(newPassword: String) = authService.updatePassword(newPassword)
+    suspend fun sendEmailVerification() = authService.sendEmailVerification()
+    suspend fun checkIsEmailVerified() = authService.checkIsEmailVerified()
 }
 

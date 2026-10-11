@@ -1,5 +1,6 @@
 package com.mdcapp.domain.entities
 
+import com.mdcapp.domain.config.AppConfig
 import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.LocalDate
@@ -23,14 +24,29 @@ data class BuyOrderModel(
     var paymentCondition: String = "",
     var discount: Double = 0.0,
     var expirationDays: Int = 0,
-    var timeStamp: Long = 0L
+    var timeStamp: Long = 0L,
+    val searchTerms: List<String> = emptyList()
 )
 
 data class ArticleOrderModel(
     val name: String = "",
-    val color: String = "",
+    val variant: String,
     val delivered: Int = 0,
-    val pairs: Int = 0
+    val quantity: Int = 0,
+    val brand: String = "",
+    val price: Double = 0.0,
+    val searchTerms: List<String> = emptyList()
+)
+
+data class CatalogArticleModel(
+    val id: String = "",
+    val name: String = "",
+    val variant: String = "",
+    val unitType: String = "Bultos",
+    val factory: String = "",
+    val brand: String = "",
+    val price: Double = 0.0,
+    val searchTerms: List<String> = emptyList()
 )
 
 data class FactoryModel(
@@ -38,7 +54,8 @@ data class FactoryModel(
     val branchList: List<String>,
     val paymentType: List<PaymentCondition>,
     val defaultCommission: Double = 0.0,
-    val segmentCommissions: Map<String, Double> = emptyMap()
+    val segmentCommissions: Map<String, Double> = emptyMap(),
+    val searchTerms: List<String> = emptyList()
 )
 
 data class CommissionConfig(
@@ -69,7 +86,8 @@ data class OrderModel(
     var documents: String? = "",
     var checked: String? = "",
     var calendar: String? = "",
-    var date: Long = 0L
+    var date: Long = 0L,
+    val searchTerms: List<String> = emptyList()
 )
 
 data class PaymentRegisterModel(
@@ -86,7 +104,8 @@ data class PaymentRegisterModel(
     val status: String = MovementStatus.PENDIENTE.name,
     val reconciliationDate: Long = 0L,
     val confirmationTimestamp: Long = 0L,
-    val isVirtual: Boolean = false
+    val isVirtual: Boolean = false,
+    val searchTerms: List<String> = emptyList()
 )
 
 enum class MovementMethod(val displayName: String, val isVirtual: Boolean) {
@@ -123,7 +142,8 @@ data class ClientModel(
     val taxAddress: String = "",
     val email: String = "",
     val phone: String = "",
-    val city: String = ""
+    val city: String = "",
+    val searchTerms: List<String> = emptyList()
 )
 
 @Serializable
@@ -135,7 +155,10 @@ data class UserModel(
     val isNewUser: Boolean = true,
     val subscriptionExpiresAt: Long = 0L,
     val isManuallyEnabled: Boolean = false,
-    val paymentHistory: List<PaymentEntry> = emptyList()
+    val isEmailVerified: Boolean = false,
+    val paymentHistory: List<PaymentEntry> = emptyList(),
+    val searchTerms: List<String> = emptyList(),
+    val appType: String = AppConfig.APP_TYPE
 )
 
 @Serializable
@@ -145,8 +168,12 @@ data class PaymentEntry(
     val status: String = "PENDIENTE", // PENDIENTE, APROBADO, RECHAZADO
     val transactionRef: String = "",
     val receiptRef: String = "", // Referencia al archivo en Storage
+    val fileHash: String = "",
     val paymentInfoId: String = "",
-    val paymentId: Long = 0L
+    val paymentId: Long = 0L,
+    val reason: String? = null,
+    val planTier: String = "",
+    val billingCycle: String = "MONTHLY"
 )
 
 data class PaymentInfo(
@@ -154,7 +181,8 @@ data class PaymentInfo(
     val alias: String = "",
     val cbu: String = "",
     val titular: String = "",
-    val amount: Double = 0.0
+    val amount: Double = 0.0,
+    val supportEmail: String = ""
 )
 
 data class BillingModel(
@@ -178,7 +206,8 @@ data class BillingModel(
     val comments: List<BillingComments> = emptyList(),
     val clientName: String = "",
     val timeStamp: Long = 0L,
-    val documentUrl: String = ""
+    val documentUrl: String = "",
+    val searchTerms: List<String> = emptyList()
 )
 
 data class BillingComments(
@@ -188,9 +217,10 @@ data class BillingComments(
 
 data class ArticleModel(
     val name: String = "",
-    val color: String = "",
+    val variant: String = "",
     val value: Double = 0.0,
-    val pairs: Int = 0
+    val quantity: Int = 0,
+    val searchTerms: List<String> = emptyList()
 )
 
 data class PaymentCondition(

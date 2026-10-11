@@ -97,14 +97,25 @@ class AndroidAuthRepository(
 
     override suspend fun signUp(email: String, password: String): AppUser? {
         println("🔑 [MDC_SESSION] AndroidAuthRepository.signUp() starting for: $email")
-        val result = auth.createUserWithEmailAndPassword(email, password).user?.let {
-            AppUser(it.uid, it.email)
+        return try {
+            val result = auth.createUserWithEmailAndPassword(email, password).user?.let {
+                AppUser(it.uid, it.email)
+            }
+            if (result != null) {
+                sessionManager.saveSession(result.uid, result.email ?: "", password)
+            }
+            println("🔑 [MDC_SESSION] AndroidAuthRepository.signUp() result -> uid: ${result?.uid}")
+            result
+        } catch (e: Exception) {
+            println("❌ [MDC_SESSION] AndroidAuthRepository.signUp() exception: ${e::class.simpleName} - ${e.message}")
+            if (e is dev.gitlive.firebase.auth.FirebaseAuthUserCollisionException ||
+                e.message?.contains("EMAIL_EXISTS", ignoreCase = true) == true ||
+                e.message?.contains("already in use", ignoreCase = true) == true
+            ) {
+                throw Exception("EMAIL_EXISTS")
+            }
+            throw e
         }
-        if (result != null) {
-            sessionManager.saveSession(result.uid, result.email ?: "", password)
-        }
-        println("🔑 [MDC_SESSION] AndroidAuthRepository.signUp() result -> uid: ${result?.uid}")
-        return result
     }
 
     override suspend fun signOut() {
@@ -136,5 +147,29 @@ class AndroidAuthRepository(
     override suspend fun updatePassword(newPassword: String) {
         println("🔑 [MDC_SESSION] AndroidAuthRepository.updatePassword() starting")
         auth.currentUser?.updatePassword(newPassword)
+    }
+
+    override suspend fun sendEmailVerification() {
+        println("🔑 [MDC_SESSION] AndroidAuthRepository.sendEmailVerification() for ${auth.currentUser?.email}")
+        try {
+            auth.currentUser?.sendEmailVerification()
+            println("✅ [MDC_SESSION] AndroidAuthRepository.sendEmailVerification() success")
+        } catch (e: Exception) {
+            println("❌ [MDC_SESSION] AndroidAuthRepository.sendEmailVerification() exception: ${e.message}")
+            e.printStackTrace()
+        }
+    }
+
+    override suspend fun checkIsEmailVerified(): Boolean {
+        println("🔑 [MDC_SESSION] AndroidAuthRepository.checkIsEmailVerified() starting...")
+        return try {
+            auth.currentUser?.reload()
+            val verified = auth.currentUser?.isEmailVerified == true
+            println("🔑 [MDC_SESSION] AndroidAuthRepository.checkIsEmailVerified() -> $verified")
+            verified
+        } catch (e: Exception) {
+            println("❌ [MDC_SESSION] AndroidAuthRepository.checkIsEmailVerified() exception: ${e.message}")
+            false
+        }
     }
 }

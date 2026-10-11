@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.mdcapp.domain.config.AppConfig
 import com.mdcapp.domain.entities.BuyOrderModel
 import com.mdcapp.domain.entities.PaymentCondition
 import com.mdcapp.domain.entities.toEpochMillis
@@ -151,7 +152,7 @@ fun AddInvoiceScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
-            if (state.pendingDocument != null) {
+            if (AppConfig.IS_FILE_UPLOAD_ENABLED && state.pendingDocument != null) {
                 AssistChip(
                     onClick = { },
                     label = { Text("Documento adjunto: ${state.pendingDocument?.fileName}") },

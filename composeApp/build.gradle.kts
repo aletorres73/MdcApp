@@ -104,6 +104,8 @@ kotlin {
             implementation(libs.ktor.serialization.kotlinx.json)
             implementation(libs.ktor.client.logging)
             implementation(libs.ktor.client.auth)
+            implementation(libs.coil3.compose)
+            implementation(libs.coil3.network.ktor2)
         }
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
@@ -154,7 +156,7 @@ android {
     applicationVariants.all {
         outputs.all {
             val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
-            val fileName = "MDCapp-v${versionName}.apk"
+            val fileName = "MDCapp-shoes-v${versionName}.apk"
             output.outputFileName = fileName
         }
     }

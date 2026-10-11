@@ -6,6 +6,8 @@ import com.mdcapp.domain.entities.FactoryModel
 import com.mdcapp.domain.entities.PaymentCondition
 import com.mdcapp.domain.repositories.OrderRepository
 import com.mdcapp.domain.service.AnalyticsService
+import com.mdcapp.domain.service.QuotaCheckResult
+import com.mdcapp.domain.service.UsageQuotaService
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,24 +18,28 @@ import kotlinx.coroutines.launch
 
 class FactoryViewModel(
     private val repository: OrderRepository,
+    private val quotaService: UsageQuotaService,
     private val analytics: AnalyticsService
 ) : ViewModel() {
 
     private val _isLoading = MutableStateFlow(false)
     private val _error = MutableStateFlow<String?>(null)
     private val _message = MutableStateFlow<String?>(null)
+    private val _quotaLimitReached = MutableStateFlow<QuotaCheckResult.LimitReached?>(null)
 
     val state: StateFlow<UiState> = combine(
         repository.observeFactories(),
         _isLoading,
         _error,
-        _message
-    ) { factories, loading, err, msg ->
+        _message,
+        _quotaLimitReached
+    ) { factories, loading, err, msg, quota ->
         UiState(
             isLoading = loading,
             factories = factories.sortedBy { it.name },
             error = err,
-            message = msg
+            message = msg,
+            quotaLimitReached = quota
         )
     }.stateIn(
         scope = viewModelScope,
@@ -45,15 +51,12 @@ class FactoryViewModel(
         val isLoading: Boolean = false,
         val factories: List<FactoryModel> = emptyList(),
         val error: String? = null,
-        val message: String? = null
+        val message: String? = null,
+        val quotaLimitReached: QuotaCheckResult.LimitReached? = null
     )
 
     init {
         analytics.logScreenView("Factories")
-    }
-
-    fun loadFactories() {
-        // Obsoleto con Flow
     }
 
     fun saveFactory(
@@ -66,6 +69,17 @@ class FactoryViewModel(
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
+
+            val isNew = repository.getFactories().none { it.name.equals(name, ignoreCase = true) }
+            if (isNew) {
+                val quotaCheck = quotaService.checkCanAddFactory()
+                if (quotaCheck is QuotaCheckResult.LimitReached) {
+                    _isLoading.value = false
+                    _quotaLimitReached.value = quotaCheck
+                    return@launch
+                }
+            }
+
             try {
                 val factory = FactoryModel(
                     name = name,
@@ -89,6 +103,10 @@ class FactoryViewModel(
                 _error.value = e.message
             }
         }
+    }
+
+    fun clearQuotaDialog() {
+        _quotaLimitReached.value = null
     }
 
     fun deleteFactory(name: String) {

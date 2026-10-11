@@ -10,9 +10,11 @@ import com.mdcapp.data.service.PlatformAnalyticsService
 import com.mdcapp.data.service.UserService
 import com.mdcapp.domain.repositories.AuthRepository
 import com.mdcapp.domain.repositories.HomeRepository
+import com.mdcapp.domain.repositories.ICatalogArticleRepository
 import com.mdcapp.domain.repositories.OrderRepository
 import com.mdcapp.domain.service.AnalyticsService
 import com.mdcapp.domain.service.RefreshController
+import com.mdcapp.domain.service.UsageQuotaService
 import com.mdcapp.domain.usescases.InitConfigUseCase
 import com.mdcapp.domain.usescases.agendausecase.AgendaUseCase
 import com.mdcapp.domain.usescases.clientsusecase.GetClientsUseCase
@@ -33,6 +35,7 @@ import com.mdcapp.ui.viewmodels.ProfileViewModel
 import com.mdcapp.ui.viewmodels.SignUpViewModel
 import com.mdcapp.ui.viewmodels.SubscriptionViewModel
 import com.mdcapp.ui.viewmodels.buyorders.BuyOrdersViewModel
+import com.mdcapp.ui.viewmodels.catalog.CatalogArticlesViewModel
 import com.mdcapp.ui.viewmodels.invoices.AddInvoiceViewModel
 import com.mdcapp.ui.viewmodels.invoices.DetailInvoiceViewModel
 import com.mdcapp.ui.viewmodels.invoices.InvoicesPagedViewModel
@@ -95,6 +98,13 @@ val appModule = module {
 
     single<AgendaUseCase.FetchAgenda> { get<AgendaUseCase>().FetchAgenda() }
     single<CommissionUseCase.GetCommissions> { get<CommissionUseCase>().GetCommissions() }
+
+    single<ICatalogArticleRepository> {
+        com.mdcapp.data.repositories.FirebaseCatalogArticleRepository(
+            get(),
+            get()
+        )
+    }
 }
 
 
@@ -111,6 +121,7 @@ val dataModule = module {
     factoryOf(::HomeService)
     factoryOf(::ClientService)
     factoryOf(::BillingPaginationService)
+    factoryOf(::UsageQuotaService)
 //repositories
     factoryOf(::OrderRepository)
     factoryOf(::HomeRepository)
@@ -138,8 +149,9 @@ val viewModelModule = module {
     viewModelOf(::ProfileViewModel)
     viewModelOf(::AddClientViewModel)
     viewModelOf(::CommissionsViewModel)
-    viewModelOf(::SubscriptionViewModel)
+    viewModel { SubscriptionViewModel(get(), get(), get()) }
     viewModelOf(::DashboardViewModel)
+    viewModelOf(::CatalogArticlesViewModel)
     viewModel { (clientId: String) ->
         InvoicesViewModel(
             clientId,

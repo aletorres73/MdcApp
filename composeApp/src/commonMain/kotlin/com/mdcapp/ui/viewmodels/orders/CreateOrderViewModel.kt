@@ -1,15 +1,20 @@
 package com.mdcapp.ui.viewmodels.orders
 
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mdcapp.domain.entities.ArticleOrderModel
 import com.mdcapp.domain.entities.BuyOrderModel
+import com.mdcapp.domain.entities.CatalogArticleModel
 import com.mdcapp.domain.entities.ClientModel
 import com.mdcapp.domain.entities.FactoryModel
 import com.mdcapp.domain.entities.PaymentCondition
+import com.mdcapp.domain.repositories.ICatalogArticleRepository
 import com.mdcapp.domain.repositories.OrderRepository
 import com.mdcapp.domain.service.AnalyticsService
+import com.mdcapp.domain.service.QuotaCheckResult
+import com.mdcapp.domain.service.UsageQuotaService
 import com.mdcapp.domain.usescases.clientsusecase.GetClientsUseCase
 import com.mdcapp.domain.usescases.ordersusescases.BuyOrderUseCase
 import io.github.aakira.napier.Napier
@@ -25,7 +30,9 @@ class CreateOrderViewModel(
     private val updateOrderUseCase: BuyOrderUseCase.UpdateOrder,
     private val getBuyOrderByIdUseCase: BuyOrderUseCase.GetBuyOrderById,
     private val repository: OrderRepository,
+    private val catalogRepository: ICatalogArticleRepository,
     private val getClientsUseCase: GetClientsUseCase,
+    private val quotaService: UsageQuotaService,
     private val analytics: AnalyticsService
 ) : ViewModel() {
 
@@ -47,12 +54,17 @@ class CreateOrderViewModel(
         val selectedClient: ClientModel? = null,
         val articles: List<ArticleOrderModel> = emptyList(),
         val comments: String = "",
+        val loadedDate: Long = 0L,
         val isSuccess: Boolean = false,
         val error: String? = null,
-        // Dialog state
+        val quotaLimitReached: QuotaCheckResult.LimitReached? = null,
+        // Dialog / BottomSheet state
+        val catalogSuggestions: List<CatalogArticleModel> = emptyList(),
         val dialogArticleName: TextFieldValue = TextFieldValue(""),
-        val dialogArticleColor: TextFieldValue = TextFieldValue(""),
-        val dialogArticlePairs: String = "12",
+        val dialogArticleVariant: TextFieldValue = TextFieldValue(""),
+        val dialogArticleQuantity: String = "12",
+        val dialogArticleBrand: TextFieldValue = TextFieldValue(""),
+        val dialogArticlePrice: String = "",
         val dialogError: String? = null,
         val isDialogSuccess: Boolean = false
     )
@@ -92,6 +104,10 @@ class CreateOrderViewModel(
                         selectedClient = clients.find { it.clientId == order.clientId }
                     }
 
+                    if (factory != null) {
+                        observeCatalogForFactory(factory.name)
+                    }
+
                     _state.update {
                         it.copy(
                             selectedClient = selectedClient,
@@ -99,6 +115,7 @@ class CreateOrderViewModel(
                             selectedSegment = order.branch,
                             articles = order.articles,
                             comments = order.comments,
+                            loadedDate = order.loadedDate,
                             selectedCondition = factory?.paymentType?.find { it.paymentName == order.paymentCondition }
                         )
                     }
@@ -130,6 +147,37 @@ class CreateOrderViewModel(
                 selectedCondition = null
             )
         }
+        observeCatalogForFactory(factory.name)
+    }
+
+    private var catalogJob: kotlinx.coroutines.Job? = null
+
+    private fun observeCatalogForFactory(factoryName: String) {
+        catalogJob?.cancel()
+        catalogJob = catalogRepository.observeArticlesByFactory(factoryName)
+            .onEach { articles ->
+                this.fullCatalog = articles
+                filterCatalog(_state.value.dialogArticleName.text)
+            }
+            .launchIn(viewModelScope)
+    }
+
+    private var fullCatalog: List<CatalogArticleModel> = emptyList()
+    private var searchJob: kotlinx.coroutines.Job? = null
+
+    private fun filterCatalog(query: String) {
+        val factoryName = _state.value.selectedFactory?.name ?: ""
+        if (query.isBlank()) {
+            _state.update { it.copy(catalogSuggestions = emptyList()) }
+            return
+        }
+
+        searchJob?.cancel()
+        searchJob = catalogRepository.searchArticles(factoryName, query)
+            .onEach { suggestions ->
+                _state.update { it.copy(catalogSuggestions = suggestions) }
+            }
+            .launchIn(viewModelScope)
     }
 
     fun onSegmentSelected(segment: String) {
@@ -140,11 +188,38 @@ class CreateOrderViewModel(
         _state.update { it.copy(selectedCondition = condition) }
     }
 
-    fun addArticle(name: String, color: String, pairs: Int) {
-        val isValid = name.isNotBlank() && color.isNotBlank() && pairs > 0
+    fun addArticle(
+        name: String,
+        variant: String,
+        quantity: Int,
+        brand: String,
+        price: Double
+    ) {
+        val isValid = name.isNotBlank() && variant.isNotBlank() && quantity > 0
 
         if (isValid) {
-            val newArticle = ArticleOrderModel(name = name, color = color, pairs = pairs)
+            val newArticle = ArticleOrderModel(
+                name = name,
+                variant = variant,
+                quantity = quantity,
+                brand = brand,
+                price = price
+            )
+
+            viewModelScope.launch {
+                _state.value.selectedFactory?.name?.let { factory ->
+                    catalogRepository.saveOrUpdateArticle(
+                        CatalogArticleModel(
+                            name = name,
+                            variant = variant,
+                            factory = factory,
+                            brand = brand,
+                            price = price
+                        )
+                    )
+                }
+            }
+
             _state.update {
                 it.copy(
                     articles = it.articles + newArticle,
@@ -153,7 +228,6 @@ class CreateOrderViewModel(
                 )
             }
         } else {
-            // Si no es válido, simplemente cerramos y descartamos lo que haya en el diálogo
             _state.update {
                 it.copy(
                     isDialogSuccess = true,
@@ -166,25 +240,47 @@ class CreateOrderViewModel(
     fun addArticleAndContinue() {
         val currentState = _state.value
         val name = currentState.dialogArticleName.text
-        val color = currentState.dialogArticleColor.text
-        val pairs = currentState.dialogArticlePairs.toIntOrNull() ?: 0
+        val variant = currentState.dialogArticleVariant.text
+        val brand = currentState.dialogArticleBrand.text
+        val price = currentState.dialogArticlePrice.toDoubleOrNull() ?: 0.0
+        val quantity = currentState.dialogArticleQuantity.toIntOrNull() ?: 0
 
-        if (name.isBlank() || color.isBlank() || pairs <= 0) {
+        if (name.isBlank() || variant.isBlank() || quantity <= 0) {
             _state.update { it.copy(dialogError = "Complete todos los campos del artículo") }
             return
         }
 
         val newArticle = ArticleOrderModel(
             name = name,
-            color = color,
-            pairs = pairs
+            variant = variant,
+            quantity = quantity,
+            brand = brand,
+            price = price
         )
+
+        viewModelScope.launch {
+            currentState.selectedFactory?.name?.let { factory ->
+                catalogRepository.saveOrUpdateArticle(
+                    CatalogArticleModel(
+                        name = name,
+                        variant = variant,
+                        factory = factory,
+                        brand = brand,
+                        price = price
+                    )
+                )
+            }
+        }
+
         _state.update {
             it.copy(
                 articles = it.articles + newArticle,
-                dialogArticleColor = TextFieldValue(""),
-                dialogArticlePairs = "12",
-                dialogError = null
+                dialogArticleVariant = TextFieldValue(""),
+                dialogArticleBrand = TextFieldValue(""),
+                dialogArticlePrice = "",
+                dialogArticleQuantity = "12",
+                dialogError = null,
+                catalogSuggestions = emptyList()
             )
         }
     }
@@ -193,35 +289,92 @@ class CreateOrderViewModel(
         _state.update {
             it.copy(
                 dialogArticleName = TextFieldValue(""),
-                dialogArticleColor = TextFieldValue(""),
-                dialogArticlePairs = "12",
+                dialogArticleVariant = TextFieldValue(""),
+                dialogArticleBrand = TextFieldValue(""),
+                dialogArticlePrice = "",
+                dialogArticleQuantity = "12",
                 dialogError = null,
-                isDialogSuccess = false
+                isDialogSuccess = false,
+                catalogSuggestions = emptyList()
             )
         }
     }
 
     fun onDialogNameChange(name: TextFieldValue) {
-        _state.update { it.copy(dialogArticleName = name, dialogError = null) }
+        val safeSelection = TextRange(
+            name.selection.start.coerceIn(0, name.text.length),
+            name.selection.end.coerceIn(0, name.text.length)
+        )
+        val safeName = name.copy(selection = safeSelection)
+        _state.update { it.copy(dialogArticleName = safeName, dialogError = null) }
+        filterCatalog(safeName.text)
     }
 
-    fun onDialogColorChange(color: TextFieldValue) {
-        _state.update { it.copy(dialogArticleColor = color, dialogError = null) }
+    fun onCatalogSuggestionSelected(suggestion: CatalogArticleModel) {
+        _state.update {
+            it.copy(
+                dialogArticleName = TextFieldValue(
+                    text = suggestion.name,
+                    selection = TextRange(suggestion.name.length)
+                ),
+                dialogArticleVariant = TextFieldValue(
+                    text = suggestion.variant,
+                    selection = TextRange(suggestion.variant.length)
+                ),
+                dialogArticleBrand = TextFieldValue(
+                    text = suggestion.brand,
+                    selection = TextRange(suggestion.brand.length)
+                ),
+                dialogArticlePrice = if (suggestion.price > 0.0) suggestion.price.toString() else "",
+                dialogError = null,
+                catalogSuggestions = emptyList()
+            )
+        }
     }
 
-    fun onDialogPairsChange(pairs: String) {
-        _state.update { it.copy(dialogArticlePairs = pairs, dialogError = null) }
+    fun onDialogVariantChange(variant: TextFieldValue) {
+        val safeSelection = TextRange(
+            variant.selection.start.coerceIn(0, variant.text.length),
+            variant.selection.end.coerceIn(0, variant.text.length)
+        )
+        _state.update {
+            it.copy(
+                dialogArticleVariant = variant.copy(selection = safeSelection),
+                dialogError = null
+            )
+        }
     }
 
-    fun incrementPairs() {
-        val current = _state.value.dialogArticlePairs.toIntOrNull() ?: 0
-        _state.update { it.copy(dialogArticlePairs = (current + 12).toString()) }
+    fun onDialogBrandChange(brand: TextFieldValue) {
+        val safeSelection = TextRange(
+            brand.selection.start.coerceIn(0, brand.text.length),
+            brand.selection.end.coerceIn(0, brand.text.length)
+        )
+        _state.update {
+            it.copy(
+                dialogArticleBrand = brand.copy(selection = safeSelection),
+                dialogError = null
+            )
+        }
     }
 
-    fun decrementPairs() {
-        val current = _state.value.dialogArticlePairs.toIntOrNull() ?: 0
+    fun onDialogPriceChange(price: String) {
+        _state.update { it.copy(dialogArticlePrice = price, dialogError = null) }
+    }
+
+    fun onDialogQuantityChange(quantity: String) {
+        _state.update { it.copy(dialogArticleQuantity = quantity, dialogError = null) }
+    }
+
+    fun incrementQuantity() {
+        val current = _state.value.dialogArticleQuantity.toIntOrNull() ?: 0
+        _state.update { it.copy(dialogArticleQuantity = (current + 12).toString()) }
+    }
+
+    fun decrementQuantity() {
+        val current = _state.value.dialogArticleQuantity.toIntOrNull() ?: 0
         val next = if (current >= 12) current - 12 else 0
-        _state.update { it.copy(dialogArticlePairs = next.toString()) }
+        _state.update { it.copy(dialogArticleQuantity = next.toString()) }
     }
 
     fun removeArticle(index: Int) {
@@ -246,6 +399,20 @@ class CreateOrderViewModel(
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
             try {
+                // Verificar cuotas al crear un pedido nuevo
+                if (currentState.orderId == null) {
+                    val quotaCheck = quotaService.checkCanAddOrder()
+                    if (quotaCheck is QuotaCheckResult.LimitReached) {
+                        _state.update {
+                            it.copy(
+                                isLoading = false,
+                                quotaLimitReached = quotaCheck
+                            )
+                        }
+                        return@launch
+                    }
+                }
+
                 val order = BuyOrderModel(
                     id = currentState.orderId ?: "",
                     clientId = currentState.selectedClient.clientId,
@@ -254,7 +421,7 @@ class CreateOrderViewModel(
                     branch = currentState.selectedSegment,
                     articles = currentState.articles,
                     comments = currentState.comments,
-                    loadedDate = if (currentState.orderId != null) 0L else System.currentTimeMillis(), // Placeholder, Service handles it
+                    loadedDate = if (currentState.orderId != null && currentState.loadedDate > 0L) currentState.loadedDate else System.currentTimeMillis(),
                     order = currentState.orderId ?: "",
                     paymentCondition = currentState.selectedCondition?.paymentName ?: "",
                     discount = currentState.selectedCondition?.discount ?: 0.0,
@@ -302,5 +469,8 @@ class CreateOrderViewModel(
             }
         }
     }
-}
 
+    fun clearQuotaDialog() {
+        _state.update { it.copy(quotaLimitReached = null) }
+    }
+}

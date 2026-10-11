@@ -57,5 +57,15 @@ class AuthService(private val auth: IAuthRepository) {
         println("🔑 [MDC_SESSION] AuthService.updatePassword()")
         auth.updatePassword(newPassword)
     }
+
+    suspend fun sendEmailVerification() {
+        println("🔑 [MDC_SESSION] AuthService.sendEmailVerification()")
+        auth.sendEmailVerification()
+    }
+
+    suspend fun checkIsEmailVerified(): Boolean {
+        println("🔑 [MDC_SESSION] AuthService.checkIsEmailVerified()")
+        return auth.checkIsEmailVerified()
+    }
 }
 

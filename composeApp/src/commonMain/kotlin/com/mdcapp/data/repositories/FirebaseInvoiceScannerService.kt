@@ -1,5 +1,6 @@
 package com.mdcapp.data.repositories
 
+import com.mdcapp.domain.config.AppConfig
 import com.mdcapp.domain.repositories.IDatabaseRepository
 import com.mdcapp.domain.repositories.IInvoiceScannerService
 import com.mdcapp.domain.repositories.IStorageRepository
@@ -35,6 +36,10 @@ class FirebaseInvoiceScannerService(
         fileName: String,
         clientName: String
     ): ScanResult? {
+        if (!AppConfig.IS_INVOICE_SCANNING_ENABLED) {
+            Napier.i("Invoice scanning is disabled by AppConfig")
+            return null
+        }
         return try {
             val cleanClient = if (clientName.isBlank()) "general" else clientName.replace("/", "_")
             val timestamp = System.currentTimeMillis()

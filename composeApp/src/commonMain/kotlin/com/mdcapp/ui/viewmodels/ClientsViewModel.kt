@@ -1,5 +1,6 @@
 package com.mdcapp.ui.viewmodels
 
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -105,8 +106,22 @@ class ClientsViewModel(
         analytics.logScreenView("Clients")
     }
 
+    fun onQueryChange(tfv: TextFieldValue) {
+        val safeSelection = TextRange(
+            tfv.selection.start.coerceIn(0, tfv.text.length),
+            tfv.selection.end.coerceIn(0, tfv.text.length)
+        )
+        _searchQuery.value = tfv.copy(selection = safeSelection)
+    }
+
     fun onQueryChange(query: String) {
-        _searchQuery.value = TextFieldValue(query)
+        val current = _searchQuery.value
+        if (current.text != query) {
+            _searchQuery.value = TextFieldValue(
+                text = query,
+                selection = TextRange(query.length)
+            )
+        }
     }
 
     fun setSearchMode(enabled: Boolean) {

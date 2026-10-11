@@ -24,7 +24,8 @@ data class RemotePaymentRegisterResult(
     @SerialName("Fecha Conciliacion") val reconciliationDate: Long = 0L,
     @Serializable(with = FirestoreDateSerializer::class)
     @SerialName("Fecha Confirmacion") val confirmationTimestamp: Long = 0L,
-    @SerialName("Es Virtual") val isVirtual: Boolean = false
+    @SerialName("Es Virtual") val isVirtual: Boolean = false,
+    @SerialName("searchTerms") val searchTerms: List<String> = emptyList()
 )
 
 fun RemotePaymentRegisterResult.toPaymentDomain() = PaymentRegisterModel(
@@ -41,7 +42,8 @@ fun RemotePaymentRegisterResult.toPaymentDomain() = PaymentRegisterModel(
     status = status,
     reconciliationDate = reconciliationDate,
     confirmationTimestamp = confirmationTimestamp,
-    isVirtual = isVirtual
+    isVirtual = isVirtual,
+    searchTerms = searchTerms
 )
 
 fun PaymentRegisterModel.toPaymentRemote() = RemotePaymentRegisterResult(
@@ -58,6 +60,7 @@ fun PaymentRegisterModel.toPaymentRemote() = RemotePaymentRegisterResult(
     status = status,
     reconciliationDate = reconciliationDate,
     confirmationTimestamp = confirmationTimestamp,
-    isVirtual = isVirtual
+    isVirtual = isVirtual,
+    searchTerms = searchTerms
 )
 

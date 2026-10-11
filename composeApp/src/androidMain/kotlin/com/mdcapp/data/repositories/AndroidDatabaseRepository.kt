@@ -16,7 +16,13 @@ import kotlinx.serialization.KSerializer
 class AndroidDatabaseRepository(private val db: FirebaseFirestore) : IDatabaseRepository {
     override suspend fun <T : Any> getDocument(path: String, serializer: KSerializer<T>): T? {
         val doc = db.document(path).get()
-        return if (doc.exists) doc.data(serializer) else null
+        return try {
+            println("🔑 [MDC_SESSION] AndroidDatabaseRepository.getDocument() -> path: $path, exists: ${doc.exists}")
+            doc.data(serializer)
+        } catch (e: Exception) {
+            println("❌ [MDC_SESSION] Error obteniendo documento en $path: ${e.message}")
+            null
+        }
     }
 
     override suspend fun <T : Any> setDocument(path: String, data: T, serializer: KSerializer<T>) {
