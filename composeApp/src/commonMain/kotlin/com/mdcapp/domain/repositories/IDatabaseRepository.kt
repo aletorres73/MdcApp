@@ -26,6 +26,20 @@ data class Filter(
 interface IDatabaseRepository {
     suspend fun <T : Any> getDocument(path: String, serializer: KSerializer<T>): T?
     suspend fun <T : Any> setDocument(path: String, data: T, serializer: KSerializer<T>)
+    suspend fun <T : Any> appendArrayElement(
+        path: String,
+        field: String,
+        value: T,
+        serializer: KSerializer<T>
+    )
+
+    suspend fun <T : Any> removeArrayElement(
+        path: String,
+        field: String,
+        value: T,
+        serializer: KSerializer<T>
+    )
+
     suspend fun <T : Any> updateDocument(
         path: String,
         data: Any,

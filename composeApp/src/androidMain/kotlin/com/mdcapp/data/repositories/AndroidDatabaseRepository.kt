@@ -3,6 +3,7 @@ package com.mdcapp.data.repositories
 import com.mdcapp.domain.repositories.DatabaseQuery
 import com.mdcapp.domain.repositories.IDatabaseRepository
 import dev.gitlive.firebase.firestore.Direction
+import dev.gitlive.firebase.firestore.FieldValue
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.Query
 import io.github.aakira.napier.Napier
@@ -16,17 +17,29 @@ import kotlinx.serialization.KSerializer
 class AndroidDatabaseRepository(private val db: FirebaseFirestore) : IDatabaseRepository {
     override suspend fun <T : Any> getDocument(path: String, serializer: KSerializer<T>): T? {
         val doc = db.document(path).get()
-        return try {
-            println("🔑 [MDC_SESSION] AndroidDatabaseRepository.getDocument() -> path: $path, exists: ${doc.exists}")
-            doc.data(serializer)
-        } catch (e: Exception) {
-            println("❌ [MDC_SESSION] Error obteniendo documento en $path: ${e.message}")
-            null
-        }
+        return if (doc.exists) doc.data(serializer) else null
     }
 
     override suspend fun <T : Any> setDocument(path: String, data: T, serializer: KSerializer<T>) {
         db.document(path).set(serializer, data)
+    }
+
+    override suspend fun <T : Any> appendArrayElement(
+        path: String,
+        field: String,
+        value: T,
+        serializer: KSerializer<T>
+    ) {
+        db.document(path).update(field to FieldValue.arrayUnion(value))
+    }
+
+    override suspend fun <T : Any> removeArrayElement(
+        path: String,
+        field: String,
+        value: T,
+        serializer: KSerializer<T>
+    ) {
+        db.document(path).update(field to FieldValue.arrayRemove(value))
     }
 
     override suspend fun <T : Any> updateDocument(

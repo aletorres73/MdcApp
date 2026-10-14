@@ -80,6 +80,9 @@ class DesktopAuthRepository(private val client: HttpClient) : IAuthRepository {
         } catch (e: Exception) {
             println("❌ [Auth JVM] Error en Registro: ${e.message}")
             e.printStackTrace()
+            if (e.message?.contains("EMAIL_EXISTS", ignoreCase = true) == true) {
+                throw Exception("EMAIL_EXISTS")
+            }
             null
         }
     }
@@ -177,7 +180,59 @@ class DesktopAuthRepository(private val client: HttpClient) : IAuthRepository {
             e.printStackTrace()
         }
     }
+
+    override suspend fun sendEmailVerification() {
+        val currentToken = idToken
+        if (currentToken.isNullOrEmpty()) {
+            println("⚠️ [Auth JVM] No idToken available for sendEmailVerification")
+            return
+        }
+        val url = "https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=$apiKey"
+        try {
+            client.post(url) {
+                contentType(ContentType.Application.Json)
+                setBody(SendOobCodeRequest(requestType = "VERIFY_EMAIL", idToken = currentToken))
+            }
+            println("✅ [Auth JVM] Correo de verificación enviado exitosamente.")
+        } catch (e: Exception) {
+            println("❌ [Auth JVM] Error enviando correo de verificación: ${e.message}")
+            e.printStackTrace()
+        }
+    }
+
+    override suspend fun checkIsEmailVerified(): Boolean {
+        val currentToken = idToken
+        if (currentToken.isNullOrEmpty()) return false
+        val url = "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=$apiKey"
+        return try {
+            val response = client.post(url) {
+                contentType(ContentType.Application.Json)
+                setBody(LookupRequest(idToken = currentToken))
+            }.body<LookupResponse>()
+            val verified = response.users.firstOrNull()?.emailVerified == true
+            println("🔑 [Auth JVM] checkIsEmailVerified() -> $verified")
+            verified
+        } catch (e: Exception) {
+            println("❌ [Auth JVM] Error checking email verification: ${e.message}")
+            false
+        }
+    }
 }
+
+@Serializable
+private data class LookupRequest(val idToken: String)
+
+@Serializable
+private data class LookupResponse(val users: List<LookupUser> = emptyList())
+
+@Serializable
+private data class LookupUser(val emailVerified: Boolean = false)
+
+@Serializable
+private data class SendOobCodeRequest(
+    val requestType: String,
+    val idToken: String
+)
 
 @Serializable
 private data class AuthRequest(

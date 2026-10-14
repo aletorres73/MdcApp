@@ -129,7 +129,7 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
-        versionName = "5.2.2"
+        versionName = "5.3.2"
     }
     buildFeatures {
         compose = true

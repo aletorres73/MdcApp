@@ -128,9 +128,6 @@ class UserService(
         val timestamp = System.currentTimeMillis()
         val extension = if (mimeType.contains("pdf", ignoreCase = true)) "pdf" else "jpg"
         val fileName = "receipts/$id/$timestamp.$extension"
-        storage.uploadFile(fileName, fileBytes)
-
-        val currentUser = getUserProfile() ?: return ""
         val finalAmount = if (amount > 0) amount else paymentInfo.amount
 
         val newPayment = PaymentEntry(
@@ -145,13 +142,25 @@ class UserService(
             billingCycle = billingCycle
         )
 
-        val updatedHistory = currentUser.paymentHistory + newPayment
-
-        saveUserProfile(
-            currentUser.copy(
-                paymentHistory = updatedHistory
-            )
+        val remotePayment = newPayment.toRemote()
+        db.appendArrayElement(
+            "users/$id",
+            "paymentHistory",
+            remotePayment,
+            com.mdcapp.data.remote.RemoteResultPaymentEntry.serializer()
         )
+
+        try {
+            storage.uploadFile(fileName, fileBytes)
+        } catch (error: Exception) {
+            db.removeArrayElement(
+                "users/$id",
+                "paymentHistory",
+                remotePayment,
+                com.mdcapp.data.remote.RemoteResultPaymentEntry.serializer()
+            )
+            throw error
+        }
 
         return fileName
     }
