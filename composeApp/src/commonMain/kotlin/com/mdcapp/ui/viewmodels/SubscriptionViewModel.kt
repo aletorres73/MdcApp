@@ -27,7 +27,16 @@ class SubscriptionViewModel(
 
     init {
         observeUserProfile()
+        observePaymentRequests()
         fetchPaymentInfo()
+    }
+
+    private fun observePaymentRequests() {
+        viewModelScope.launch {
+            userService.observePaymentRequests().collectLatest { requests ->
+                _uiState.update { it.copy(paymentRequests = requests) }
+            }
+        }
     }
 
     private fun observeUserProfile() {
@@ -215,6 +224,7 @@ class SubscriptionViewModel(
 
 data class SubscriptionUiState(
     val userProfile: UserModel? = null,
+    val paymentRequests: List<PaymentEntry> = emptyList(),
     val usageStats: UsageStats? = null,
     val paymentInfo: PaymentInfo? = null,
     val isLoading: Boolean = false,

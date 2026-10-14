@@ -176,6 +176,7 @@ val viewModelModule = module {
             analytics = get(),
             scannerService = get(),
             storageRepository = get(),
+            authService = get(),
             observeBuyOrdersByClientUseCase = get()
         )
     }

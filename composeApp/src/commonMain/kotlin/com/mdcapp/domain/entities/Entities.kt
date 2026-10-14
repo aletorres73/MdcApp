@@ -156,7 +156,7 @@ data class UserModel(
     val subscriptionExpiresAt: Long = 0L,
     val isManuallyEnabled: Boolean = false,
     val isEmailVerified: Boolean = false,
-    val paymentHistory: List<PaymentEntry> = emptyList(),
+    val activePlanTier: String = "",
     val searchTerms: List<String> = emptyList(),
     val appType: String = AppConfig.APP_TYPE
 )

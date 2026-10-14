@@ -52,19 +52,9 @@ class UsageQuotaService(
             return PlanTier.PRO
         }
 
-        // 2. Buscamos el último pago aprobado para saber qué plan tiene activo el usuario
-        val lastApprovedPayment =
-            user.paymentHistory.lastOrNull { it.status.equals("APROBADO", ignoreCase = true) }
-        val registeredPlan =
-            if (lastApprovedPayment != null && lastApprovedPayment.planTier.isNotBlank()) {
-                try {
-                    PlanTier.valueOf(lastApprovedPayment.planTier)
-                } catch (e: Exception) {
-                    null
-                }
-            } else {
-                null
-            }
+        val registeredPlan = user.activePlanTier.takeIf { it.isNotBlank() }?.let {
+            runCatching { PlanTier.valueOf(it) }.getOrNull()
+        }
 
         // 3. Suscripción Activa / Trial (Evaluamos el vencimiento)
         val now = System.currentTimeMillis()

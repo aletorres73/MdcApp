@@ -240,7 +240,7 @@ fun SubscriptionStatusScreen(
                     }
 
                     // 6. Historial de Pagos
-                    val history = state.userProfile?.paymentHistory?.reversed() ?: emptyList()
+                    val history = state.paymentRequests
                     if (history.isNotEmpty()) {
                         item {
                             Text(

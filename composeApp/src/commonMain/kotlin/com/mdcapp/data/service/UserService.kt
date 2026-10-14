@@ -1,8 +1,10 @@
 package com.mdcapp.data.service
 
+import com.mdcapp.data.remote.RemoteResultPaymentEntry
 import com.mdcapp.data.remote.RemoteResultUserModel
 import com.mdcapp.data.remote.toDomain
 import com.mdcapp.data.remote.toRemote
+import com.mdcapp.domain.config.AppConfig
 import com.mdcapp.domain.entities.PaymentEntry
 import com.mdcapp.domain.entities.PaymentInfo
 import com.mdcapp.domain.entities.UserModel
@@ -51,7 +53,7 @@ class UserService(
     suspend fun getPaymentInfo(): PaymentInfo {
         return try {
             val config = db.getDocument(
-                "appConfig/android/subscription_config/current",
+                "appConfig/${AppConfig.APP_VARIANT}/subscription_config/current",
                 com.mdcapp.domain.entities.RemoteSubscriptionConfig.serializer()
             )
             val info = config?.paymentInfo
@@ -116,6 +118,16 @@ class UserService(
         db.setDocument(path, user.copy(uid = id).toRemote(), RemoteResultUserModel.serializer())
     }
 
+    fun observePaymentRequests(): Flow<List<PaymentEntry>> {
+        val id = userId ?: return flowOf(emptyList())
+        return db.observeCollection(
+            "users/$id/paymentRequests",
+            RemoteResultPaymentEntry.serializer()
+        ).map { requests ->
+            requests.map { it.toDomain() }.sortedByDescending { it.date }
+        }
+    }
+
     suspend fun uploadReceipt(
         fileBytes: ByteArray,
         paymentInfo: PaymentInfo,
@@ -136,29 +148,24 @@ class UserService(
             status = "PENDIENTE",
             receiptRef = fileName,
             paymentInfoId = paymentInfo.id,
-            paymentId = 0L,
+            paymentId = timestamp,
             reason = "Comprobante enviado. En proceso de verificación automática...",
             planTier = planTier,
             billingCycle = billingCycle
         )
 
         val remotePayment = newPayment.toRemote()
-        db.appendArrayElement(
-            "users/$id",
-            "paymentHistory",
+        val paymentRequestPath = "users/$id/paymentRequests/$timestamp"
+        db.setDocument(
+            paymentRequestPath,
             remotePayment,
-            com.mdcapp.data.remote.RemoteResultPaymentEntry.serializer()
+            RemoteResultPaymentEntry.serializer()
         )
 
         try {
             storage.uploadFile(fileName, fileBytes)
         } catch (error: Exception) {
-            db.removeArrayElement(
-                "users/$id",
-                "paymentHistory",
-                remotePayment,
-                com.mdcapp.data.remote.RemoteResultPaymentEntry.serializer()
-            )
+            runCatching { db.deleteDocument(paymentRequestPath) }
             throw error
         }
 

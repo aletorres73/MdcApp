@@ -15,7 +15,7 @@ data class RemoteResultUserModel(
     val subscriptionExpiresAt: Long = 0L,
     val isManuallyEnabled: Boolean = false,
     val isEmailVerified: Boolean = false,
-    val paymentHistory: List<RemoteResultPaymentEntry> = emptyList(),
+    val activePlanTier: String = "",
     @SerialName("searchTerms") val searchTerms: List<String> = emptyList(),
     val appType: String = ""
 )
@@ -44,7 +44,7 @@ fun RemoteResultUserModel.toDomain() = UserModel(
     subscriptionExpiresAt = subscriptionExpiresAt,
     isManuallyEnabled = isManuallyEnabled,
     isEmailVerified = isEmailVerified,
-    paymentHistory = paymentHistory.map { it.toDomain() },
+    activePlanTier = activePlanTier,
     searchTerms = searchTerms,
     appType = appType
 )
@@ -58,7 +58,7 @@ fun UserModel.toRemote() = RemoteResultUserModel(
     subscriptionExpiresAt = subscriptionExpiresAt,
     isManuallyEnabled = isManuallyEnabled,
     isEmailVerified = isEmailVerified,
-    paymentHistory = paymentHistory.map { it.toRemote() },
+    activePlanTier = activePlanTier,
     searchTerms = searchTerms,
     appType = appType
 )

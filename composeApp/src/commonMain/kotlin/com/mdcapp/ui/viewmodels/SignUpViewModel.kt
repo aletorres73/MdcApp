@@ -93,7 +93,6 @@ class SignUpViewModel(
                         isNewUser = true,
                         subscriptionExpiresAt = trialExpiration,
                         isManuallyEnabled = false,
-                        paymentHistory = emptyList(),
                         appType = AppConfig.APP_VARIANT
                     )
 

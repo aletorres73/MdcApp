@@ -379,63 +379,6 @@ class DesktopDatabaseRepository(
         }
     }
 
-    override suspend fun <T : Any> appendArrayElement(
-        path: String,
-        field: String,
-        value: T,
-        serializer: KSerializer<T>
-    ) {
-        applyArrayTransform(path, field, value, serializer, "appendMissingElements")
-    }
-
-    override suspend fun <T : Any> removeArrayElement(
-        path: String,
-        field: String,
-        value: T,
-        serializer: KSerializer<T>
-    ) {
-        applyArrayTransform(path, field, value, serializer, "removeAllFromArray")
-    }
-
-    private suspend fun <T : Any> applyArrayTransform(
-        path: String,
-        field: String,
-        value: T,
-        serializer: KSerializer<T>,
-        transformName: String
-    ) {
-        val token = authRepository.idToken
-        val encodedValue = json.encodeToJsonElement(serializer, value)
-        val write = buildJsonObject {
-            put("transform", buildJsonObject {
-                put(
-                    "document",
-                    JsonPrimitive("projects/$projectId/databases/(default)/documents/$path")
-                )
-                put("fieldTransforms", buildJsonArray {
-                    add(buildJsonObject {
-                        put("fieldPath", JsonPrimitive(field))
-                        put(transformName, buildJsonObject {
-                            put("values", buildJsonArray { add(wrapValue(encodedValue)) })
-                        })
-                    })
-                })
-            })
-        }
-
-        val response = client.post("$baseUrl:commit") {
-            applyAuth(token)
-            contentType(ContentType.Application.Json)
-            setBody(buildJsonObject { put("writes", buildJsonArray { add(write) }) })
-        }
-        if (response.status != HttpStatusCode.OK) {
-            throw IllegalStateException(
-                "Firestore array transform failed: ${response.status} ${response.bodyAsText()}"
-            )
-        }
-        triggerRefresh()
-    }
-
     override suspend fun <T : Any> updateDocument(
         path: String,
         data: Any,

@@ -38,5 +38,5 @@ actual val platformModule = module {
     single<IAuthRepository> { get<DesktopAuthRepository>() }
     single<IDatabaseRepository> { DesktopDatabaseRepository(get(), get()) }
     single<IStorageRepository> { DesktopStorageRepository(get(), get()) }
-    single<IInvoiceScannerService> { FirebaseInvoiceScannerService(get(), get()) }
+    single<IInvoiceScannerService> { FirebaseInvoiceScannerService(get(), get(), get()) }
 }

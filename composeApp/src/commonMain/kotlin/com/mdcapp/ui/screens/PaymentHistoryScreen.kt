@@ -56,7 +56,7 @@ fun PaymentHistoryScreen(
                 .padding(padding)
                 .padding(16.dp)
         ) {
-            val history = state.userProfile?.paymentHistory?.reversed() ?: emptyList()
+            val history = state.paymentRequests
 
             if (history.isEmpty()) {
                 Column(
