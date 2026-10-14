@@ -64,22 +64,6 @@ class SignUpViewModel(
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
             try {
-                // Verificar previamente si el correo ya existe en Firestore
-                if (userService.isEmailRegistered(trimmedEmail)) {
-                    println("❌ [MDC_SESSION] SignUpViewModel.register() failed: Email '$trimmedEmail' is already registered in Firestore")
-                    analytics.logEvent(
-                        "sign_up_failure",
-                        mapOf("email" to trimmedEmail, "reason" to "email_already_exists")
-                    )
-                    _state.update {
-                        it.copy(
-                            isLoading = false,
-                            error = "El correo electrónico $trimmedEmail ya se encuentra registrado en el sistema."
-                        )
-                    }
-                    return@launch
-                }
-
                 val appUser = authRepository.register(trimmedEmail, password)
                 if (appUser != null) {
                     val trialDurationMs = 30L * 24 * 60 * 60 * 1000L

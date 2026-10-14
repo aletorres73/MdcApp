@@ -27,29 +27,6 @@ class UserService(
     private val userPath
         get() = userId?.let { "users/$it" }
 
-    suspend fun isEmailRegistered(email: String): Boolean {
-        val trimmed = email.trim()
-        if (trimmed.isBlank()) return false
-        return try {
-            val query = com.mdcapp.domain.repositories.DatabaseQuery(
-                filters = listOf(
-                    com.mdcapp.domain.repositories.Filter(
-                        field = "email",
-                        operator = "EQUAL",
-                        value = trimmed
-                    )
-                )
-            )
-            val users = db.getCollection("users", RemoteResultUserModel.serializer(), query)
-            val exists = users.isNotEmpty()
-            println("🔍 [MDC_SESSION] UserService.isEmailRegistered('$trimmed') -> $exists (found ${users.size} docs)")
-            exists
-        } catch (e: Exception) {
-            println("⚠️ [MDC_SESSION] Error checking if email exists in Firestore: ${e.message}")
-            false
-        }
-    }
-
     suspend fun getPaymentInfo(): PaymentInfo {
         return try {
             val config = db.getDocument(
@@ -113,9 +90,24 @@ class UserService(
     }
 
     suspend fun saveUserProfile(user: UserModel) {
-        val id = user.uid.ifEmpty { userId } ?: return
+        val id = userId ?: return
+        require(user.uid.isBlank() || user.uid == id) {
+            "No se puede guardar el perfil de otro usuario"
+        }
         val path = "users/$id"
-        db.setDocument(path, user.copy(uid = id).toRemote(), RemoteResultUserModel.serializer())
+        val existingProfile = db.getDocument(path, RemoteResultUserModel.serializer())
+        if (existingProfile == null) {
+            db.setDocument(
+                path,
+                user.copy(uid = id).toRemote(),
+                RemoteResultUserModel.serializer()
+            )
+        } else {
+            db.updateDocument<RemoteResultUserModel>(
+                path,
+                mapOf("name" to user.name, "lastName" to user.lastName)
+            )
+        }
     }
 
     fun observePaymentRequests(): Flow<List<PaymentEntry>> {

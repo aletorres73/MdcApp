@@ -112,55 +112,6 @@ class SubscriptionViewModel(
         }
     }
 
-    fun simulateExpiredQuota() {
-        val user = _uiState.value.userProfile ?: return
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            try {
-                val updated = user.copy(
-                    subscriptionExpiresAt = 1000L,
-                    isManuallyEnabled = false
-                )
-                userService.saveUserProfile(updated)
-                _uiState.value = _uiState.value.copy(
-                    message = "Simulación activada: Cuota vencida.",
-                    isLoading = false
-                )
-                refreshStats()
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    error = "Error al simular cuota vencida: ${e.message}",
-                    isLoading = false
-                )
-            }
-        }
-    }
-
-    fun simulateRestoreTrial() {
-        val user = _uiState.value.userProfile ?: return
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            try {
-                val thirtyDaysMs = 30L * 24 * 60 * 60 * 1000L
-                val updated = user.copy(
-                    subscriptionExpiresAt = System.currentTimeMillis() + thirtyDaysMs,
-                    isManuallyEnabled = false
-                )
-                userService.saveUserProfile(updated)
-                _uiState.value = _uiState.value.copy(
-                    message = "Prueba Pro de 30 días restablecida.",
-                    isLoading = false
-                )
-                refreshStats()
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    error = "Error al restablecer prueba: ${e.message}",
-                    isLoading = false
-                )
-            }
-        }
-    }
-
     fun clearMessages() {
         _uiState.value = _uiState.value.copy(uploadSuccess = false, error = null, message = null)
     }
