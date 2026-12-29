@@ -1,11 +1,20 @@
-This is a Kotlin Multiplatform project targeting Android, Desktop.
+# MdcApp
 
-* `/composeApp` is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - `commonMain` is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    `iosMain` would be the right folder for such calls.
+Multi-platform commercial management application built with **Kotlin Multiplatform (KMP)** and **Compose Multiplatform**, designed for multi-factory sales representatives (targeting Android and Desktop).
 
+Companion desktop client: [mdc-desktop](https://github.com/aletorres73/mdc-desktop).
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+## Key Features
+- **Multi-factory sales workflow:** Manage factories, clients, orders, invoices, payment history, and billing data.
+- **AI-assisted invoice scanning:** Automated invoice/receipt extraction from photos using Google Gemini / Vertex AI.
+- **Real-time synchronization:** Cloud-backed data sync and local session persistence with automatic re-authentication.
+- **Commission tracking & document sharing:** Automatic commission calculations and shareable commercial documents.
+
+## Tech Stack
+- **Language & UI:** Kotlin, Kotlin Multiplatform (KMP), Compose Multiplatform, Jetpack Compose
+- **Architecture & DI:** Repository pattern, Koin, Coroutines, Ktor, BuildKonfig
+- **Cloud & AI:** Firebase (Auth, Firestore), Google Gemini AI / Vertex AI
+
+## Build & Run
+- **Android:** Open in Android Studio and run the `:composeApp` configuration, or build via `./gradlew :composeApp:assembleDebug`.
+- **Desktop (JVM):** Run via `./gradlew :composeApp:run`.
