@@ -1,4 +1,4 @@
-package com.mdcapp.ui.screens
+package com.mdcapp.ui.screens.clients
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement

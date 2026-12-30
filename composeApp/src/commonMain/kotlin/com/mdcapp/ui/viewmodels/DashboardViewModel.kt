@@ -139,18 +139,19 @@ class DashboardViewModel(
     }
 
     fun onOrdersQueryChange(query: String) {
-        _uiState.update { state ->
-            state.copy(
-                ordersSearchQuery = query,
-                filteredOrders = filterOrders(state.allOrders, query)
-            )
-        }
+        onSearchQueryChange(query)
     }
 
     fun onInvoicesQueryChange(query: String) {
+        onSearchQueryChange(query)
+    }
+
+    fun onSearchQueryChange(query: String) {
         _uiState.update { state ->
             state.copy(
+                ordersSearchQuery = query,
                 invoicesSearchQuery = query,
+                filteredOrders = filterOrders(state.allOrders, query),
                 filteredInvoices = filterInvoices(state.allInvoices, query)
             )
         }
@@ -173,26 +174,46 @@ class DashboardViewModel(
 
     private fun filterOrders(list: List<BuyOrderModel>, query: String): List<BuyOrderModel> {
         val q = query.trim().lowercase()
-        val source = if (q.isEmpty()) list.take(10) else list
-        if (q.isEmpty()) return source
-        return source.filter {
-            it.order.lowercase().contains(q) ||
-                    it.client.lowercase().contains(q) ||
-                    it.factory.lowercase().contains(q) ||
-                    it.branch.lowercase().contains(q)
+        val filtered = if (q.isEmpty()) {
+            list
+        } else {
+            list.filter { order ->
+                order.order.lowercase().contains(q) ||
+                        order.client.lowercase().contains(q) ||
+                        order.factory.lowercase().contains(q) ||
+                        order.branch.lowercase().contains(q) ||
+                        order.type.lowercase().contains(q) ||
+                        order.searchTerms.any { it.lowercase().contains(q) } ||
+                        order.articles.any { article ->
+                            article.name.lowercase().contains(q) ||
+                                    article.brand.lowercase().contains(q) ||
+                                    article.searchTerms.any { it.lowercase().contains(q) }
+                        }
+            }
         }
+        return filtered.take(5)
     }
 
     private fun filterInvoices(list: List<BillingModel>, query: String): List<BillingModel> {
         val q = query.trim().lowercase()
-        val source = if (q.isEmpty()) list.take(10) else list
-        if (q.isEmpty()) return source
-        return source.filter {
-            it.billingNumber.lowercase().contains(q) ||
-                    it.clientName.lowercase().contains(q) ||
-                    it.brand.lowercase().contains(q) ||
-                    it.stateBilling.lowercase().contains(q)
+        val filtered = if (q.isEmpty()) {
+            list
+        } else {
+            list.filter { invoice ->
+                invoice.billingNumber.lowercase().contains(q) ||
+                        invoice.clientName.lowercase().contains(q) ||
+                        invoice.brand.lowercase().contains(q) ||
+                        invoice.branch.lowercase().contains(q) ||
+                        invoice.stateBilling.lowercase().contains(q) ||
+                        invoice.searchTerms.any { it.lowercase().contains(q) } ||
+                        invoice.articles.any { article ->
+                            article.name.lowercase().contains(q) ||
+                                    article.variant.lowercase().contains(q) ||
+                                    article.searchTerms.any { it.lowercase().contains(q) }
+                        }
+            }
         }
+        return filtered.take(5)
     }
 
     private fun formatMonthName(now: LocalDate): String {

@@ -25,7 +25,8 @@ data class RemoteResultBuyOrder(
     @SerialName("Descuento") var discount: Double = 0.0,
     @SerialName("Días Vencimiento") var expirationDays: Int = 0,
     @Serializable(with = FirestoreDateSerializer::class)
-    @SerialName("Timestamp") var timeStamp: Long = 0L
+    @SerialName("Timestamp") var timeStamp: Long = 0L,
+    @SerialName("searchTerms") var searchTerms: List<String> = emptyList()
 )
 
 fun RemoteResultBuyOrder.toBuyOrderDomain() = BuyOrderModel(
@@ -44,7 +45,8 @@ fun RemoteResultBuyOrder.toBuyOrderDomain() = BuyOrderModel(
     paymentCondition = paymentCondition,
     discount = discount,
     expirationDays = expirationDays,
-    timeStamp = timeStamp
+    timeStamp = timeStamp,
+    searchTerms = searchTerms
 )
 
 fun BuyOrderModel.toBuyOrderRemote() = RemoteResultBuyOrder(
@@ -63,27 +65,37 @@ fun BuyOrderModel.toBuyOrderRemote() = RemoteResultBuyOrder(
     paymentCondition = paymentCondition,
     discount = discount,
     expirationDays = expirationDays,
-    timeStamp = timeStamp
+    timeStamp = timeStamp,
+    searchTerms = searchTerms
 )
 
 @Serializable
 data class RemoteArticleOrderModel(
     @SerialName("Articulo") val name: String = "",
-    @SerialName("Color") val color: String = "",
+    @SerialName("Color") val variant: String = "",
     @SerialName("Entregados") val delivered: String = "",
-    @SerialName("Pares") val pairs: String = ""
+    @SerialName("Pares") val quantity: String = "",
+    @SerialName("Marca") val brand: String = "",
+    @SerialName("Precio") val price: Double = 0.0,
+    @SerialName("searchTerms") val searchTerms: List<String> = emptyList()
 )
 
 fun RemoteArticleOrderModel.toArticleOrderDomain() = ArticleOrderModel(
     name,
-    color,
+    variant,
     delivered.toIntOrNull() ?: 0,
-    pairs.toIntOrNull() ?: 0
+    quantity.toIntOrNull() ?: 0,
+    brand,
+    price,
+    searchTerms
 )
 
 fun ArticleOrderModel.toArticleOrderRemote() = RemoteArticleOrderModel(
     name = name,
-    color = color,
+    variant = variant,
     delivered = delivered.toString(),
-    pairs = pairs.toString()
+    quantity = quantity.toString(),
+    brand = brand,
+    price = price,
+    searchTerms = searchTerms
 )

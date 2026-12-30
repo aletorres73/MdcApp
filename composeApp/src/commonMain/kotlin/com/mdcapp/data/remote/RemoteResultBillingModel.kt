@@ -33,15 +33,17 @@ data class RemoteResultBillingModel(
     @SerialName("Razon Social") var clientName: String = "",
     @Serializable(with = FirestoreDateSerializer::class)
     @SerialName("Timestamp") var timeStamp: Long = 0L,
-    @SerialName("documentUrl") var documentUrl: String = ""
+    @SerialName("documentUrl") var documentUrl: String = "",
+    @SerialName("searchTerms") var searchTerms: List<String> = emptyList()
 )
 
 @Serializable
 data class RemoteArticle(
     @SerialName("Articulo") val name: String = "",
-    @SerialName("Color") val color: String = "",
+    @SerialName("Color") val variant: String = "",
     @SerialName("Importe") val value: String = "",
-    @SerialName("Pares") val pairs: String = ""
+    @SerialName("Pares") val quantity: String = "",
+    @SerialName("searchTerms") val searchTerms: List<String> = emptyList()
 )
 
 @Serializable
@@ -53,16 +55,18 @@ data class RemoteBillingComments(
 
 fun RemoteArticle.toArticleDomain() = ArticleModel(
     name = name,
-    color = color,
+    variant = variant,
     value = value.toMoneyDouble(),
-    pairs = pairs.toIntOrNull() ?: 0
+    quantity = quantity.toIntOrNull() ?: 0,
+    searchTerms = searchTerms
 )
 
 fun ArticleModel.toArticleRemote() = RemoteArticle(
     name = name,
-    color = color,
+    variant = variant,
     value = value.toString(),
-    pairs = pairs.toString()
+    quantity = quantity.toString(),
+    searchTerms = searchTerms
 )
 
 fun RemoteResultBillingModel.toBillingDomain(): BillingModel {
@@ -87,7 +91,8 @@ fun RemoteResultBillingModel.toBillingDomain(): BillingModel {
         comments = comments.map { BillingComments(it.comments, it.date) },
         clientName = clientName,
         timeStamp = timeStamp,
-        documentUrl = documentUrl
+        documentUrl = documentUrl,
+        searchTerms = searchTerms
     )
 }
 
@@ -112,6 +117,7 @@ fun BillingModel.toBillingRemote() = RemoteResultBillingModel(
     comments = comments.map { RemoteBillingComments(it.comments, it.date) },
     clientName = clientName,
     timeStamp = timeStamp,
-    documentUrl = documentUrl
+    documentUrl = documentUrl,
+    searchTerms = searchTerms
 )
 

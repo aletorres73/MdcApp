@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
@@ -59,6 +60,10 @@ import com.mdcapp.domain.entities.AppRoute
 import com.mdcapp.domain.entities.UpdateState
 import com.mdcapp.domain.logic.SharedDocumentHandler
 import com.mdcapp.domain.service.RefreshController
+import com.mdcapp.ui.screens.catalog.CatalogArticlesScreen
+import com.mdcapp.ui.screens.clients.AddClientScreen
+import com.mdcapp.ui.screens.clients.ClientOrdersScreen
+import com.mdcapp.ui.screens.clients.ClientsListScreen
 import com.mdcapp.ui.screens.invoicesClientDetail.DetailInvoiceScreen
 import com.mdcapp.ui.screens.invoicesClientDetail.InvoicesScreen
 import com.mdcapp.ui.screens.invoicesPage.InvoicesPageScreen
@@ -71,6 +76,7 @@ import com.mdcapp.ui.viewmodels.ClientsViewModel
 import com.mdcapp.ui.viewmodels.invoices.DetailInvoiceViewModel
 import com.mdcapp.ui.viewmodels.invoices.InvoicesPagedViewModel
 import com.mdcapp.ui.viewmodels.invoices.InvoicesViewModel
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -82,11 +88,42 @@ fun MainScreen(
     onLogout: () -> Unit,
     refreshController: RefreshController = koinInject(),
     clientsViewModel: ClientsViewModel = koinViewModel(),
-    invoicesPagedViewModel: InvoicesPagedViewModel = koinViewModel()
+    invoicesPagedViewModel: InvoicesPagedViewModel = koinViewModel(),
+    subscriptionViewModel: com.mdcapp.ui.viewmodels.SubscriptionViewModel = koinViewModel()
 ) {
     val navController = rememberNavController()
+    val userService: com.mdcapp.data.service.UserService = koinInject()
+    val authRepo: com.mdcapp.domain.repositories.AuthRepository = koinInject()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+
+    var isEmailVerified by remember { mutableStateOf(true) }
+    var userEmail by remember { mutableStateOf("") }
+    var currentUserProfile by remember { mutableStateOf<com.mdcapp.domain.entities.UserModel?>(null) }
+    var verificationMessage by remember { mutableStateOf<String?>(null) }
+    var isCheckingVerification by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        userService.observeUserProfile().collect { profile ->
+            currentUserProfile = profile
+            userEmail = profile?.email ?: ""
+            if (profile != null) {
+                if (profile.isEmailVerified) {
+                    isEmailVerified = true
+                } else {
+                    val checked = authRepo.checkIsEmailVerified()
+                    if (checked) {
+                        isEmailVerified = true
+                        userService.saveUserProfile(profile.copy(isEmailVerified = true))
+                    } else {
+                        isEmailVerified = false
+                    }
+                }
+            }
+        }
+    }
 
     val clientsState by clientsViewModel.state.collectAsState()
     val invoicesPagedState by invoicesPagedViewModel.uiState.collectAsState()
@@ -96,6 +133,7 @@ fun MainScreen(
         AppRoute.InvoicesPaged.route,
         AppRoute.Agenda.route,
         AppRoute.Commissions.route,
+        AppRoute.CatalogArticles.route,
         AppRoute.Clients.route
     )
 
@@ -103,6 +141,7 @@ fun MainScreen(
         NavigationItem("Dashboard", AppRoute.InvoicesPaged.route, Icons.AutoMirrored.Filled.List),
         NavigationItem("Agenda", AppRoute.Agenda.route, Icons.Default.DateRange),
         NavigationItem("Comisiones", AppRoute.Commissions.route, Icons.Default.ShoppingCart),
+        NavigationItem("Catálogo", AppRoute.CatalogArticles.route, Icons.Default.Search),
         NavigationItem("Clientes", AppRoute.Clients.route, Icons.Default.AccountBox)
     )
 
@@ -146,6 +185,7 @@ fun MainScreen(
                             AppRoute.Clients.route -> "Mis Clientes"
                             AppRoute.Agenda.route -> "Agenda de Pagos"
                             AppRoute.Commissions.route -> "Mis Comisiones"
+                            AppRoute.CatalogArticles.route -> "Catálogo de Artículos"
                             else -> "Inicio"
                         }
                         Text(title)
@@ -202,6 +242,19 @@ fun MainScreen(
                                         },
                                         leadingIcon = {
                                             Icon(Icons.Default.Person, contentDescription = null)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Mi Plan & Suscripción") },
+                                        onClick = {
+                                            showMenu = false
+                                            navController.navigate(AppRoute.SubscriptionStatus.route)
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.Settings,
+                                                contentDescription = null
+                                            )
                                         }
                                     )
                                     DropdownMenuItem(
@@ -335,6 +388,15 @@ fun MainScreen(
                                     num
                                 )
                             )
+                        },
+                        onNavigationOrder = { clientId, orderId, factoryName ->
+                            navController.navigate(
+                                AppRoute.OrderDetail.createRoute(
+                                    clientId,
+                                    orderId,
+                                    factoryName
+                                )
+                            )
                         }
                     )
                 }
@@ -383,6 +445,11 @@ fun MainScreen(
                     )
                 }
             }
+            composable(AppRoute.CatalogArticles.route) {
+                Box(modifier = Modifier.padding(innerPadding)) {
+                    CatalogArticlesScreen()
+                }
+            }
 
             // Detail Screens
             composable(
@@ -397,7 +464,8 @@ fun MainScreen(
                 AddClientScreen(
                     initialId = id,
                     initialName = name,
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onNavigateToPlans = { navController.navigate(AppRoute.SubscriptionStatus.route) }
                 )
             }
 
@@ -473,6 +541,15 @@ fun MainScreen(
 
             composable(route = AppRoute.PaymentHistory.route) {
                 PaymentHistoryScreen(
+                    vm = subscriptionViewModel,
+                    onBack = { navController.popBackStack() },
+                    onNavigateToReceiptView = { navController.navigate(AppRoute.PaymentReceiptView.route) }
+                )
+            }
+
+            composable(route = AppRoute.PaymentReceiptView.route) {
+                PaymentReceiptScreen(
+                    vm = subscriptionViewModel,
                     onBack = { navController.popBackStack() }
                 )
             }
@@ -531,6 +608,16 @@ fun MainScreen(
                     vm = vm,
                     onBack = { navController.popBackStack() })
             }
+
+            composable(route = AppRoute.SubscriptionStatus.route) {
+                SubscriptionStatusScreen(
+                    vm = subscriptionViewModel,
+                    onBack = { navController.popBackStack() },
+                    onNavigateToHistory = { navController.navigate(AppRoute.PaymentHistory.route) },
+                    onNavigateToReceiptView = { navController.navigate(AppRoute.PaymentReceiptView.route) },
+                    onLogout = { showLogoutDialog = true }
+                )
+            }
         }
     }
 
@@ -550,6 +637,101 @@ fun MainScreen(
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
                     Text("Cancelar")
+                }
+            }
+        )
+    }
+
+    if (!isEmailVerified) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Correo electrónico no verificado") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Tu correo electrónico ($userEmail) aún no ha sido verificado.\n\n" +
+                                "Por favor, revisa tu casilla de correo (o carpeta de spam) y haz clic en el enlace de verificación."
+                    )
+                    if (verificationMessage != null) {
+                        Text(
+                            text = verificationMessage!!,
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    if (isCheckingVerification) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Text(
+                                "Comprobando verificación...",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        TextButton(
+                            onClick = {
+                                scope.launch {
+                                    isCheckingVerification = true
+                                    verificationMessage = null
+                                    val verified = authRepo.checkIsEmailVerified()
+                                    isCheckingVerification = false
+                                    if (verified) {
+                                        isEmailVerified = true
+                                        currentUserProfile?.let { prof ->
+                                            userService.saveUserProfile(prof.copy(isEmailVerified = true))
+                                        }
+                                        verificationMessage = "¡Correo verificado con éxito!"
+                                    } else {
+                                        verificationMessage =
+                                            "El correo aún no figura como verificado. Revisa tu casilla."
+                                    }
+                                }
+                            }
+                        ) {
+                            Text("¡Ya verifiqué!")
+                        }
+
+                        TextButton(
+                            onClick = {
+                                scope.launch {
+                                    verificationMessage = null
+                                    try {
+                                        authRepo.sendEmailVerification()
+                                        verificationMessage =
+                                            "Correo de verificación re-enviado a $userEmail."
+                                    } catch (e: Exception) {
+                                        verificationMessage = "Error enviando correo: ${e.message}"
+                                    }
+                                }
+                            }
+                        ) {
+                            Text("Reenviar Correo")
+                        }
+                    }
+
+                    TextButton(
+                        onClick = { onLogout() },
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text("Cerrar Sesión", color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         )

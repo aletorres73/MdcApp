@@ -64,7 +64,7 @@ fun SelectClientForDocumentDialog(
 
                 OutlinedTextField(
                     value = state.searchQuery,
-                    onValueChange = { clientsViewModel.onQueryChange(it.text) },
+                    onValueChange = { clientsViewModel.onQueryChange(it) },
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("Buscar cliente...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Buscar") },

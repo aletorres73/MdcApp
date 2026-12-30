@@ -1,9 +1,10 @@
 package com.mdcapp.data.service
 
-import com.mdcapp.data.remote.RemotePaymentInfo
+import com.mdcapp.data.remote.RemoteResultPaymentEntry
 import com.mdcapp.data.remote.RemoteResultUserModel
 import com.mdcapp.data.remote.toDomain
 import com.mdcapp.data.remote.toRemote
+import com.mdcapp.domain.config.AppConfig
 import com.mdcapp.domain.entities.PaymentEntry
 import com.mdcapp.domain.entities.PaymentInfo
 import com.mdcapp.domain.entities.UserModel
@@ -28,13 +29,19 @@ class UserService(
 
     suspend fun getPaymentInfo(): PaymentInfo {
         return try {
-            val docs =
-                db.getCollection("appConfig/android/payment_info", RemotePaymentInfo.serializer())
-            val data = docs.firstOrNull()
-            data?.let {
-                it.toDomain()
-                    .copy(id = it.id.ifEmpty { "payment_info" }) // Ajuste manual de ID si es necesario
-            } ?: PaymentInfo()
+            val config = db.getDocument(
+                "appConfig/${AppConfig.APP_VARIANT}/subscription_config/current",
+                com.mdcapp.domain.entities.RemoteSubscriptionConfig.serializer()
+            )
+            val info = config?.paymentInfo
+            PaymentInfo(
+                id = "current",
+                alias = info?.alias ?: "",
+                cbu = info?.cbu ?: "",
+                titular = info?.titular ?: "",
+                amount = 0.0,
+                supportEmail = info?.supportEmail ?: ""
+            )
         } catch (e: Exception) {
             println("Error fetching payment info: ${e.message}")
             PaymentInfo()
@@ -55,7 +62,7 @@ class UserService(
                 .map { doc ->
                     val remoteUser: RemoteResultUserModel? = doc
                     val profile: UserModel? = remoteUser?.toDomain()
-                    println("🔑 [MDC_SESSION] UserService.observeUserProfile emission -> profile: ${profile?.email}, expiresAt: ${profile?.subscriptionExpiresAt}, isManuallyEnabled: ${profile?.isManuallyEnabled}")
+                    println("🔑 [MDC_SESSION] UserService.observeUserProfile emission -> email: ${profile?.email}, raw appType: '${remoteUser?.appType}', domain appType: '${profile?.appType}', expiresAt: ${profile?.subscriptionExpiresAt}")
                     profile
                 }
         }
@@ -70,9 +77,10 @@ class UserService(
             val data = db.getDocument(path, RemoteResultUserModel.serializer())
             val profile = data?.toDomain() ?: UserModel(
                 uid = userId ?: "",
-                email = authService.currentUser?.email ?: ""
+                email = authService.currentUser?.email ?: "",
+                appType = ""
             )
-            println("🔑 [MDC_SESSION] UserService.getUserProfile() success -> profile: ${profile.email}")
+            println("🔑 [MDC_SESSION] UserService.getUserProfile() success -> email: ${profile.email}, raw appType: '${data?.appType}', final appType: '${profile.appType}'")
             profile
         } catch (e: Exception) {
             println("❌ [MDC_SESSION] Error fetching user profile: ${e.message}")
@@ -82,35 +90,76 @@ class UserService(
     }
 
     suspend fun saveUserProfile(user: UserModel) {
-        val id = user.uid.ifEmpty { userId } ?: return
+        val id = userId ?: return
+        require(user.uid.isBlank() || user.uid == id) {
+            "No se puede guardar el perfil de otro usuario"
+        }
         val path = "users/$id"
-        db.setDocument(path, user.copy(uid = id).toRemote(), RemoteResultUserModel.serializer())
+        val existingProfile = db.getDocument(path, RemoteResultUserModel.serializer())
+        if (existingProfile == null) {
+            db.setDocument(
+                path,
+                user.copy(uid = id).toRemote(),
+                RemoteResultUserModel.serializer()
+            )
+        } else {
+            db.updateDocument<RemoteResultUserModel>(
+                path,
+                mapOf("name" to user.name, "lastName" to user.lastName)
+            )
+        }
     }
 
-    suspend fun uploadReceipt(imageBytes: ByteArray, paymentInfo: PaymentInfo): String {
+    fun observePaymentRequests(): Flow<List<PaymentEntry>> {
+        val id = userId ?: return flowOf(emptyList())
+        return db.observeCollection(
+            "users/$id/paymentRequests",
+            RemoteResultPaymentEntry.serializer()
+        ).map { requests ->
+            requests.map { it.toDomain() }.sortedByDescending { it.date }
+        }
+    }
+
+    suspend fun uploadReceipt(
+        fileBytes: ByteArray,
+        paymentInfo: PaymentInfo,
+        mimeType: String = "image/jpeg",
+        amount: Double = 0.0,
+        planTier: String = "",
+        billingCycle: String = "MONTHLY"
+    ): String {
         val id = userId ?: return ""
         val timestamp = System.currentTimeMillis()
-        val fileName = "receipts/$id/$timestamp.jpg"
-        storage.uploadFile(fileName, imageBytes)
-
-        val currentUser = getUserProfile() ?: return ""
+        val extension = if (mimeType.contains("pdf", ignoreCase = true)) "pdf" else "jpg"
+        val fileName = "receipts/$id/$timestamp.$extension"
+        val finalAmount = if (amount > 0) amount else paymentInfo.amount
 
         val newPayment = PaymentEntry(
             date = timestamp,
-            amount = paymentInfo.amount,
+            amount = finalAmount,
             status = "PENDIENTE",
             receiptRef = fileName,
             paymentInfoId = paymentInfo.id,
-            paymentId = 0L
+            paymentId = timestamp,
+            reason = "Comprobante enviado. En proceso de verificación automática...",
+            planTier = planTier,
+            billingCycle = billingCycle
         )
 
-        val updatedHistory = currentUser.paymentHistory + newPayment
-
-        saveUserProfile(
-            currentUser.copy(
-                paymentHistory = updatedHistory
-            )
+        val remotePayment = newPayment.toRemote()
+        val paymentRequestPath = "users/$id/paymentRequests/$timestamp"
+        db.setDocument(
+            paymentRequestPath,
+            remotePayment,
+            RemoteResultPaymentEntry.serializer()
         )
+
+        try {
+            storage.uploadFile(fileName, fileBytes)
+        } catch (error: Exception) {
+            runCatching { db.deleteDocument(paymentRequestPath) }
+            throw error
+        }
 
         return fileName
     }

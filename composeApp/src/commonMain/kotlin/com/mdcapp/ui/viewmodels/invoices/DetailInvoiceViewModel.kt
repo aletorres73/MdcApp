@@ -20,6 +20,7 @@ import com.mdcapp.domain.usescases.ordersusescases.BuyOrderUseCase
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -44,6 +45,20 @@ class DetailInvoiceViewModel(
 
     private val _state = MutableStateFlow(UiState(invoiceNumber = invoiceNumber))
     val state = _state.asStateFlow()
+
+    private var clientOrdersJob: kotlinx.coroutines.Job? = null
+
+    private fun observeClientOrders(clientId: String) {
+        if (clientId.isBlank() || clientOrdersJob != null) return
+        clientOrdersJob = observeBuyOrdersByClientUseCase(clientId)
+            .onEach { orders ->
+                _state.update { it.copy(clientOrders = orders) }
+            }
+            .catch { e ->
+                Napier.e("Error observing client buy orders", e)
+            }
+            .launchIn(viewModelScope)
+    }
 
     data class UiState(
         val invoiceNumber: String = "",
@@ -125,16 +140,8 @@ class DetailInvoiceViewModel(
                     return@onEach
                 }
 
-                if (billing.clientId.isNotEmpty() && _state.value.clientOrders.isEmpty()) {
-                    viewModelScope.launch {
-                        try {
-                            observeBuyOrdersByClientUseCase(billing.clientId).collect { orders ->
-                                _state.update { it.copy(clientOrders = orders) }
-                            }
-                        } catch (e: Exception) {
-                            Napier.e("Error observing client buy orders", e)
-                        }
-                    }
+                if (billing.clientId.isNotEmpty()) {
+                    observeClientOrders(billing.clientId)
                 }
 
                 // Cargar BuyOrder solo si existe orderId y cambia o si aún no se tiene

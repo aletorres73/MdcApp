@@ -24,5 +24,5 @@ actual val platformModule = module {
     single<IAuthRepository> { AndroidAuthRepository(get(), get()) }
     single<IDatabaseRepository> { AndroidDatabaseRepository(get()) }
     single<IStorageRepository> { AndroidStorageRepository(get()) }
-    single<IInvoiceScannerService> { FirebaseInvoiceScannerService(get(), get()) }
+    single<IInvoiceScannerService> { FirebaseInvoiceScannerService(get(), get(), get()) }
 }

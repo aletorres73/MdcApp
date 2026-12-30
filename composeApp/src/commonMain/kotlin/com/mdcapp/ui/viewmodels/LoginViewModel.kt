@@ -2,8 +2,10 @@ package com.mdcapp.ui.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mdcapp.domain.config.AppConfig
 import com.mdcapp.domain.repositories.AuthRepository
 import com.mdcapp.domain.service.AnalyticsService
+import com.mdcapp.domain.utils.isValidEmail
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,12 +31,49 @@ class LoginViewModel(
     )
 
     fun login(email: String, password: String) {
-        println("🔑 [MDC_SESSION] LoginViewModel.login() started for: $email")
+        val trimmedEmail = email.trim()
+        if (trimmedEmail.isBlank() || password.isBlank()) {
+            _state.update { it.copy(error = "Complete todos los campos") }
+            return
+        }
+        if (!trimmedEmail.isValidEmail()) {
+            _state.update { it.copy(error = "Ingrese un correo electrónico válido") }
+            return
+        }
+
+        println("🔑 [MDC_SESSION] LoginViewModel.login() started for: $trimmedEmail")
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
             try {
-                val user = authRepository.login(email, password)
+                val user = authRepository.login(trimmedEmail, password)
                 if (user != null) {
+                    val profile = authRepository.getUserProfile()
+                    val foundAppType = profile?.appType ?: "null"
+                    println("🔑 [MDC_SESSION] LoginViewModel.login() profile fetched -> email: ${profile?.email}, appType: '$foundAppType', required: '${AppConfig.APP_VARIANT}'")
+
+                    if (profile == null || !profile.appType.equals(
+                            AppConfig.APP_VARIANT,
+                            ignoreCase = true
+                        )
+                    ) {
+                        println("❌ [MDC_SESSION] LoginViewModel.login() failed: appType mismatch ('$foundAppType' != '${AppConfig.APP_VARIANT}')")
+                        authRepository.logout()
+                        analytics.logEvent(
+                            "login_failure",
+                            mapOf(
+                                "email" to email,
+                                "reason" to "app_variant_mismatch",
+                                "appType" to foundAppType
+                            )
+                        )
+                        _state.update {
+                            it.copy(
+                                isLoading = false,
+                                error = "Este usuario no está habilitado para la aplicación ${AppConfig.APP_NAME}."
+                            )
+                        }
+                        return@launch
+                    }
                     println("🔑 [MDC_SESSION] LoginViewModel.login() success for uid: ${user.uid}")
                     analytics.logEvent("login_success", mapOf("email" to email))
                     _state.update { it.copy(isLoading = false, isSuccess = true) }

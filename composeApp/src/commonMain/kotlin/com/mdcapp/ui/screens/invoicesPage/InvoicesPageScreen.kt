@@ -42,6 +42,7 @@ import com.mdcapp.domain.logic.ReportGenerator
 import com.mdcapp.ui.composables.common.LoadingOverlay
 import com.mdcapp.ui.composables.common.RefreshContainer
 import com.mdcapp.ui.composables.dashboard.DashboardInvoiceCard
+import com.mdcapp.ui.composables.dashboard.DashboardOrderCard
 import com.mdcapp.ui.composables.dashboard.GreetingHeader
 import com.mdcapp.ui.composables.dashboard.StatCardGrid
 import com.mdcapp.ui.utils.shareText
@@ -53,7 +54,8 @@ import org.koin.core.annotation.KoinExperimentalAPI
 @Composable
 fun InvoicesPageScreen(
     viewModel: DashboardViewModel = koinViewModel(),
-    onNavigationInvoice: (String) -> Unit = {}
+    onNavigationInvoice: (String) -> Unit = {},
+    onNavigationOrder: (clientId: String, orderId: String, factoryName: String) -> Unit = { _, _, _ -> }
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -132,37 +134,67 @@ fun InvoicesPageScreen(
                         }
                     }
 
-                    // 3. Sección "Últimas Facturaciones" (Facturas)
+                    // 3. Buscador Unificado
                     item {
                         Spacer(modifier = Modifier.height(4.dp))
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Últimas facturaciones",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 17.sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
-                            }
+                        MinimalSearchBar(
+                            query = state.ordersSearchQuery,
+                            onQueryChange = { viewModel.onSearchQueryChange(it) },
+                            placeholderText = "Buscar pedido o factura por cliente, N°..."
+                        )
+                    }
 
-                            // Buscador de Facturas
-                            MinimalSearchBar(
-                                query = state.invoicesSearchQuery,
-                                onQueryChange = { viewModel.onInvoicesQueryChange(it) },
-                                placeholderText = "Buscar factura por cliente o N°..."
+                    // 4. Sección "Últimos pedidos"
+                    item {
+                        Text(
+                            text = "Últimos pedidos",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+
+                    if (state.filteredOrders.isEmpty()) {
+                        item {
+                            EmptyStateCard(message = "No se encontraron pedidos")
+                        }
+                    } else {
+                        items(
+                            items = state.filteredOrders,
+                            key = { "order_${it.order}_${it.clientId}" }
+                        ) { order ->
+                            DashboardOrderCard(
+                                order = order,
+                                onOrderClick = { selectedOrder ->
+                                    onNavigationOrder(
+                                        selectedOrder.clientId,
+                                        selectedOrder.order,
+                                        selectedOrder.factory
+                                    )
+                                },
+                                onWhatsAppClick = { selectedOrder ->
+                                    val report = ReportGenerator.generateOrderReport(selectedOrder)
+                                    shareText(report, "Pedido #${selectedOrder.order}")
+                                }
                             )
                         }
                     }
 
-                    // Lista de Facturas
+                    // 5. Sección "Últimas facturaciones"
+                    item {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Últimas facturaciones",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+
                     if (state.filteredInvoices.isEmpty()) {
                         item {
                             EmptyStateCard(message = "No se encontraron facturas")

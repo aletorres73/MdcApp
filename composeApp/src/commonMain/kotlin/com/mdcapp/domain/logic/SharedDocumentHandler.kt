@@ -1,5 +1,6 @@
 package com.mdcapp.domain.logic
 
+import com.mdcapp.domain.config.AppConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +36,7 @@ object SharedDocumentHandler {
     val pendingDocument: StateFlow<SharedDocument?> = _pendingDocument.asStateFlow()
 
     fun setPendingDocument(document: SharedDocument) {
+        if (!AppConfig.IS_FILE_UPLOAD_ENABLED) return
         _pendingDocument.value = document
     }
 

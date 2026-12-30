@@ -2,6 +2,7 @@ package com.mdcapp.data.remote
 
 import com.mdcapp.domain.entities.PaymentEntry
 import com.mdcapp.domain.entities.UserModel
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -13,7 +14,10 @@ data class RemoteResultUserModel(
     val isNewUser: Boolean = true,
     val subscriptionExpiresAt: Long = 0L,
     val isManuallyEnabled: Boolean = false,
-    val paymentHistory: List<RemoteResultPaymentEntry> = emptyList()
+    val isEmailVerified: Boolean = false,
+    val activePlanTier: String = "",
+    @SerialName("searchTerms") val searchTerms: List<String> = emptyList(),
+    val appType: String = ""
 )
 
 @Serializable
@@ -23,8 +27,12 @@ data class RemoteResultPaymentEntry(
     val status: String = "PENDIENTE",
     val transactionRef: String = "",
     val receiptRef: String = "",
+    val fileHash: String = "",
     val paymentInfoId: String = "",
-    val paymentId: Long = 0L
+    val paymentId: Long = 0L,
+    val reason: String? = null,
+    val planTier: String = "",
+    val billingCycle: String = "MONTHLY"
 )
 
 fun RemoteResultUserModel.toDomain() = UserModel(
@@ -35,7 +43,10 @@ fun RemoteResultUserModel.toDomain() = UserModel(
     isNewUser = isNewUser,
     subscriptionExpiresAt = subscriptionExpiresAt,
     isManuallyEnabled = isManuallyEnabled,
-    paymentHistory = paymentHistory.map { it.toDomain() }
+    isEmailVerified = isEmailVerified,
+    activePlanTier = activePlanTier,
+    searchTerms = searchTerms,
+    appType = appType
 )
 
 fun UserModel.toRemote() = RemoteResultUserModel(
@@ -46,7 +57,10 @@ fun UserModel.toRemote() = RemoteResultUserModel(
     isNewUser = isNewUser,
     subscriptionExpiresAt = subscriptionExpiresAt,
     isManuallyEnabled = isManuallyEnabled,
-    paymentHistory = paymentHistory.map { it.toRemote() }
+    isEmailVerified = isEmailVerified,
+    activePlanTier = activePlanTier,
+    searchTerms = searchTerms,
+    appType = appType
 )
 
 fun RemoteResultPaymentEntry.toDomain() = PaymentEntry(
@@ -55,8 +69,12 @@ fun RemoteResultPaymentEntry.toDomain() = PaymentEntry(
     status = status,
     transactionRef = transactionRef,
     receiptRef = receiptRef,
+    fileHash = fileHash,
     paymentInfoId = paymentInfoId,
-    paymentId = paymentId
+    paymentId = paymentId,
+    reason = reason,
+    planTier = planTier,
+    billingCycle = billingCycle
 )
 
 fun PaymentEntry.toRemote() = RemoteResultPaymentEntry(
@@ -65,6 +83,10 @@ fun PaymentEntry.toRemote() = RemoteResultPaymentEntry(
     status = status,
     transactionRef = transactionRef,
     receiptRef = receiptRef,
+    fileHash = fileHash,
     paymentInfoId = paymentInfoId,
-    paymentId = paymentId
+    paymentId = paymentId,
+    reason = reason,
+    planTier = planTier,
+    billingCycle = billingCycle
 )

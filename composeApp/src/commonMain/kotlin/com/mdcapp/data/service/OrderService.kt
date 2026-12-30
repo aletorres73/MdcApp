@@ -513,7 +513,7 @@ class OrderService(
         return db.observeCollection(
             allBuyOrdersPath,
             RemoteResultBuyOrder.serializer(),
-            DatabaseQuery(orderBy = "timeStamp", descending = true, limit = 500)
+            DatabaseQuery(orderBy = "Timestamp", descending = true, limit = 500)
         )
     }
 
@@ -522,7 +522,7 @@ class OrderService(
             db.getCollection(
                 allBuyOrdersPath,
                 RemoteResultBuyOrder.serializer(),
-                DatabaseQuery(orderBy = "timeStamp", descending = true, limit = 500)
+                DatabaseQuery(orderBy = "Timestamp", descending = true, limit = 500)
             )
         } catch (e: Exception) {
             Napier.e("Error fetching all buy orders", e)

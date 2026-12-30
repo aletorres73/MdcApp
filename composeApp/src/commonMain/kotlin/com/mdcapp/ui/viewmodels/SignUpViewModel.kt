@@ -2,9 +2,12 @@ package com.mdcapp.ui.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mdcapp.data.service.UserService
+import com.mdcapp.domain.config.AppConfig
 import com.mdcapp.domain.entities.UserModel
 import com.mdcapp.domain.repositories.AuthRepository
 import com.mdcapp.domain.service.AnalyticsService
+import com.mdcapp.domain.utils.isValidEmail
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,6 +16,7 @@ import kotlinx.coroutines.launch
 
 class SignUpViewModel(
     private val authRepository: AuthRepository,
+    private val userService: UserService,
     private val analytics: AnalyticsService
 ) : ViewModel() {
 
@@ -44,6 +48,10 @@ class SignUpViewModel(
             _state.update { it.copy(error = "Complete todos los campos") }
             return
         }
+        if (!trimmedEmail.isValidEmail()) {
+            _state.update { it.copy(error = "Ingrese un correo electrónico válido (ej. usuario@dominio.com)") }
+            return
+        }
         if (password != confirm) {
             _state.update { it.copy(error = "Las contraseñas no coinciden") }
             return
@@ -69,13 +77,21 @@ class SignUpViewModel(
                         isNewUser = true,
                         subscriptionExpiresAt = trialExpiration,
                         isManuallyEnabled = false,
-                        paymentHistory = emptyList()
+                        appType = AppConfig.APP_VARIANT
                     )
 
                     try {
                         authRepository.saveUserProfile(newUserProfile)
                     } catch (e: Exception) {
                         Napier.e("Error guardando perfil en Firestore", e)
+                    }
+
+                    // Enviar correo de verificación posterior a la creación del usuario
+                    try {
+                        authRepository.sendEmailVerification()
+                        println("📧 [MDC_SESSION] Correo de verificación solicitado para $trimmedEmail")
+                    } catch (e: Exception) {
+                        println("⚠️ [MDC_SESSION] Error enviando correo de verificación: ${e.message}")
                     }
 
                     analytics.logEvent("sign_up_success", mapOf("email" to trimmedEmail))
@@ -98,10 +114,18 @@ class SignUpViewModel(
                     "sign_up_error",
                     mapOf("email" to trimmedEmail, "error" to e.message)
                 )
+                val errorMessage =
+                    if (e.message?.contains("EMAIL_EXISTS", ignoreCase = true) == true ||
+                        e.message?.contains("already in use", ignoreCase = true) == true
+                    ) {
+                        "El correo electrónico $trimmedEmail ya se encuentra registrado en el sistema. Puedes iniciar sesión con tus credenciales."
+                    } else {
+                        e.message ?: "Error desconocido al registrar usuario."
+                    }
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        error = e.message ?: "Error desconocido"
+                        error = errorMessage
                     )
                 }
             }

@@ -98,7 +98,10 @@ fun OrderInfoSection(order: BuyOrderModel) {
         InfoRow("Marca", order.branch)
         InfoRow("Tipo", order.type)
         InfoRow("Entrega", order.deliveryDate.toFormattedDate())
-        InfoRow("Cargado", order.loadedDate.toFormattedDate())
+        InfoRow(
+            "Cargado",
+            (if (order.loadedDate > 0) order.loadedDate else order.timeStamp).toFormattedDate()
+        )
     }
 }
 
@@ -140,12 +143,19 @@ fun OrderArticlesTable(articles: List<ArticleOrderModel>) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp)
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                TableCell(item.name, Modifier.weight(0.35f), TextAlign.Start)
-                TableCell(item.color, Modifier.weight(0.25f), TextAlign.Start)
-                TableCell(item.pairs.toString(), Modifier.weight(0.25f), TextAlign.Start)
-//                TableCell(item.delivered.toString(), Modifier.weight(0.2f), TextAlign.Center)
+                val nameDisplay =
+                    if (item.brand.isNotEmpty()) "${item.brand} - ${item.name}" else item.name
+                TableCell(nameDisplay, Modifier.weight(0.35f), TextAlign.Start)
+                TableCell(item.variant, Modifier.weight(0.25f), TextAlign.Start)
+                TableCell(item.quantity.toString(), Modifier.weight(0.15f), TextAlign.Start)
+                TableCell(
+                    if (item.price > 0.0) "$${item.price}" else "-",
+                    Modifier.weight(0.25f),
+                    TextAlign.Start
+                )
             }
         }
     }

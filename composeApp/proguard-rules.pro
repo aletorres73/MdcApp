@@ -32,3 +32,6 @@
 # Mantenemos todos los modelos para que Firestore pueda mapearlos correctamente
 -keep class com.mdcapp.domain.entities.** { *; }
 -keep class com.mdcapp.data.remote.** { *; }
+
+# --- R8 Missing rules suppressions ---
+-dontwarn org.slf4j.impl.StaticLoggerBinder

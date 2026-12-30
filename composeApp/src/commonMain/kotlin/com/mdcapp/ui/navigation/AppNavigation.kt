@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.mdcapp.domain.config.AppConfig
 import com.mdcapp.domain.entities.AppRoute
 import com.mdcapp.ui.screens.LoginScreen
 import com.mdcapp.ui.screens.MainScreen
@@ -30,53 +31,59 @@ fun AppNavigation(startRoute: String) {
             val currentRoute = navController.currentDestination?.route
             println("🔑 [MDC_SESSION] AppNavigation authState emitted -> user: ${user?.uid} (${user?.email}), currentRoute: $currentRoute")
             if (user != null && (currentRoute == AppRoute.Login.route || currentRoute == null)) {
-                println("🚀 [MDC_SESSION] [Navigation] Sesión detectada, redirigiendo a Home...")
-                navController.navigate(AppRoute.Home.route) {
-                    popUpTo(AppRoute.Login.route) { inclusive = true }
+                val profile = authRepo.getUserProfile()
+                val foundAppType = profile?.appType ?: "null"
+                println("🔑 [MDC_SESSION] AppNavigation authState profile fetched -> email: ${profile?.email}, appType: '$foundAppType', required: '${AppConfig.APP_VARIANT}'")
+                if (profile != null && profile.appType.equals(
+                        AppConfig.APP_VARIANT,
+                        ignoreCase = true
+                    )
+                ) {
+                    println("🚀 [MDC_SESSION] [Navigation] Sesión válida detectada, redirigiendo a Home...")
+                    navController.navigate(AppRoute.Home.route) {
+                        popUpTo(AppRoute.Login.route) { inclusive = true }
+                    }
+                } else {
+                    println("❌ [MDC_SESSION] [Navigation] Sesión con appType no válido ('$foundAppType' != '${AppConfig.APP_VARIANT}'). Cerrando sesión...")
+                    authRepo.logout()
                 }
             }
         }
     }
 
-    // Lógica de redirección por suscripción en tiempo real
+    // Lógica de validación de perfil y suscripción en tiempo real
     androidx.compose.runtime.LaunchedEffect(Unit) {
         userService.observeUserProfile()
             .catch { println("⚠️ [MDC_SESSION] [Navigation] Error observando perfil: ${it.message}") }
             .collectLatest { profile ->
                 val currentRoute = navController.currentDestination?.route
                 val isLogged = authRepo.isLogged()
-                println("🔑 [MDC_SESSION] AppNavigation userProfile emitted -> email: ${profile?.email}, isLogged: $isLogged, currentRoute: $currentRoute")
-                if (isLogged &&
-                    currentRoute != AppRoute.Login.route &&
-                    currentRoute != AppRoute.SignUp.route &&
-                    currentRoute != AppRoute.SubscriptionStatus.route
-                ) {
+                println("🔑 [MDC_SESSION] AppNavigation userProfile emitted -> email: ${profile?.email}, appType: ${profile?.appType}, isLogged: $isLogged, currentRoute: $currentRoute")
+                if (isLogged) {
                     if (profile == null) {
                         println("⚠️ [MDC_SESSION] User profile is null while logged in!")
                         return@collectLatest
                     }
-                    val now = System.currentTimeMillis()
-                    val isExpired = profile.subscriptionExpiresAt < now
-                    val isManuallyEnabled = profile.isManuallyEnabled
-                    println("🔑 [MDC_SESSION] Subscription check -> expiresAt: ${profile.subscriptionExpiresAt}, now: $now, isExpired: $isExpired, isManuallyEnabled: $isManuallyEnabled")
 
-                    if (isExpired && !isManuallyEnabled) {
-                        println("🔒 [MDC_SESSION] Redirecting to SubscriptionStatus due to expired subscription")
-                        navController.navigate(AppRoute.SubscriptionStatus.route) {
-                            popUpTo(AppRoute.Login.route) { inclusive = true }
+                    // Validar variante de la aplicación (appType)
+                    if (!profile.appType.equals(AppConfig.APP_VARIANT, ignoreCase = true)) {
+                        println("❌ [MDC_SESSION] Mismatched appType (${profile.appType} != ${AppConfig.APP_VARIANT}). Logging out...")
+                        scope.launch {
+                            authRepo.logout()
+                            if (currentRoute != AppRoute.Login.route) {
+                                navController.navigate(AppRoute.Login.route) {
+                                    popUpTo(AppRoute.Login.route) { inclusive = true }
+                                }
+                            }
                         }
+                        return@collectLatest
                     }
-                } else if (isLogged && currentRoute == AppRoute.SubscriptionStatus.route) {
-                    if (profile == null) return@collectLatest
+
+                    // Lógica de validación de estado de suscripción (Opción B: Bloqueo Operativo)
                     val now = System.currentTimeMillis()
-                    val isExpired = profile.subscriptionExpiresAt < now
-                    val isManuallyEnabled = profile.isManuallyEnabled
-                    if (!isExpired || isManuallyEnabled) {
-                        println("🔓 [MDC_SESSION] Subscription valid now, navigating back to Home")
-                        navController.navigate(AppRoute.Home.route) {
-                            popUpTo(AppRoute.SubscriptionStatus.route) { inclusive = true }
-                        }
-                    }
+                    val isExpired =
+                        profile.subscriptionExpiresAt < now && !profile.isManuallyEnabled
+                    println("🔑 [MDC_SESSION] Subscription status -> expiresAt: ${profile.subscriptionExpiresAt}, now: $now, isExpired: $isExpired, isManuallyEnabled: ${profile.isManuallyEnabled}")
                 }
             }
     }
@@ -124,6 +131,11 @@ fun AppNavigation(startRoute: String) {
 
         composable(route = AppRoute.SubscriptionStatus.route) {
             SubscriptionStatusScreen(
+                onBack = {
+                    if (!navController.popBackStack()) {
+                        navController.navigate(AppRoute.Home.route)
+                    }
+                },
                 onLogout = {
                     scope.launch {
                         authRepo.logout()

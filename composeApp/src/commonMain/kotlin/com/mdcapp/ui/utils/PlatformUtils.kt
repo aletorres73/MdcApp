@@ -2,12 +2,16 @@ package com.mdcapp.ui.utils
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
+import com.mdcapp.domain.logic.SharedDocument
 
 @Composable
 expect fun AppBackHandler(enabled: Boolean = true, onBack: () -> Unit)
 
 @Composable
 expect fun getScreenWidthDp(): Dp
+
+@Composable
+expect fun rememberFilePickerLauncher(onFilePicked: (SharedDocument) -> Unit): () -> Unit
 
 expect fun showToast(message: String)
 

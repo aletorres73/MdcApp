@@ -15,6 +15,6 @@ interface IInvoiceScannerService {
         fileBytes: ByteArray,
         mimeType: String,
         fileName: String,
-        clientName: String = "general"
+        clientId: String
     ): ScanResult?
 }

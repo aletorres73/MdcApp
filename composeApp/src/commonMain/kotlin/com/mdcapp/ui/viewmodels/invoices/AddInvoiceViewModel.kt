@@ -2,6 +2,8 @@ package com.mdcapp.ui.viewmodels.invoices
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mdcapp.data.service.AuthService
+import com.mdcapp.domain.config.AppConfig
 import com.mdcapp.domain.entities.BillingComments
 import com.mdcapp.domain.entities.BillingModel
 import com.mdcapp.domain.entities.BuyOrderModel
@@ -32,6 +34,7 @@ class AddInvoiceViewModel(
     private val analytics: AnalyticsService,
     private val scannerService: IInvoiceScannerService,
     private val storageRepository: IStorageRepository,
+    private val authService: AuthService,
     private val observeBuyOrdersByClientUseCase: BuyOrderUseCase.ObserveBuyOrdersByClient
 ) : ViewModel() {
 
@@ -47,15 +50,24 @@ class AddInvoiceViewModel(
         viewModelScope.launch {
             SharedDocumentHandler.pendingDocument.collect { doc ->
                 if (doc != null) {
+                    if (!AppConfig.IS_FILE_UPLOAD_ENABLED) {
+                        SharedDocumentHandler.clearPendingDocument()
+                        return@collect
+                    }
+                    if (!AppConfig.IS_INVOICE_SCANNING_ENABLED) {
+                        _state.update { it.copy(pendingDocument = doc, scanningDocument = false) }
+                        SharedDocumentHandler.clearPendingDocument()
+                        return@collect
+                    }
                     _state.update { it.copy(pendingDocument = doc, scanningDocument = true) }
                     SharedDocumentHandler.clearPendingDocument()
                     try {
-                        val client = _state.value.buyOrder.client.ifBlank { "general" }
+                        val clientId = _state.value.buyOrder.clientId
                         val scanResult = scannerService.scanInvoice(
                             fileBytes = doc.fileBytes,
                             mimeType = doc.mimeType,
                             fileName = doc.fileName,
-                            clientName = client
+                            clientId = clientId
                         )
                         _state.update {
                             it.copy(
@@ -273,26 +285,33 @@ class AddInvoiceViewModel(
                     if (condition != null) baseInvoice.recalculate(condition) else baseInvoice
 
                 var finalInvoiceToSave = finalInvoice
-                val existingUploadedUrl = _state.value.uploadedDocumentUrl
-                if (existingUploadedUrl.isNotBlank()) {
-                    finalInvoiceToSave = finalInvoice.copy(documentUrl = existingUploadedUrl)
-                } else {
-                    val pendingDoc = _state.value.pendingDocument
-                    if (pendingDoc != null) {
-                        val extension = pendingDoc.fileName.substringAfterLast('.', "")
-                        val extPath = if (extension.isNotEmpty()) ".$extension" else ""
-                        val clientFolder = _state.value.buyOrder.client.ifBlank { "general" }
-                        val path = "invoices/$clientFolder/${number}_${now}$extPath"
-                        try {
-                            val url = storageRepository.uploadFile(path, pendingDoc.fileBytes)
-                            finalInvoiceToSave = finalInvoice.copy(documentUrl = url)
-                        } catch (e: Exception) {
-                            Napier.e(
-                                "Error uploading document to Firebase Storage (Check Storage Rules)",
-                                e
-                            )
+                if (AppConfig.IS_FILE_UPLOAD_ENABLED) {
+                    val existingUploadedUrl = _state.value.uploadedDocumentUrl
+                    if (existingUploadedUrl.isNotBlank()) {
+                        finalInvoiceToSave = finalInvoice.copy(documentUrl = existingUploadedUrl)
+                    } else {
+                        val pendingDoc = _state.value.pendingDocument
+                        if (pendingDoc != null) {
+                            val extension = pendingDoc.fileName.substringAfterLast('.', "")
+                            val extPath = if (extension.isNotEmpty()) ".$extension" else ""
+                            val userId = authService.currentUser?.uid
+                                ?: throw IllegalStateException("Se requiere una sesión activa")
+                            val clientId = _state.value.buyOrder.clientId
+                            require(clientId.isNotBlank() && !clientId.contains('/')) {
+                                "Se requiere un cliente válido para adjuntar la factura"
+                            }
+                            val path = "invoices/$userId/$clientId/${number}_${now}$extPath"
+                            try {
+                                val url = storageRepository.uploadFile(path, pendingDoc.fileBytes)
+                                finalInvoiceToSave = finalInvoice.copy(documentUrl = url)
+                            } catch (e: Exception) {
+                                Napier.e(
+                                    "Error uploading document to Firebase Storage (Check Storage Rules)",
+                                    e
+                                )
+                            }
+                            SharedDocumentHandler.clearPendingDocument()
                         }
-                        SharedDocumentHandler.clearPendingDocument()
                     }
                 }
 

@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mdcapp.domain.entities.ClientModel
 import com.mdcapp.domain.service.AnalyticsService
+import com.mdcapp.domain.service.QuotaCheckResult
+import com.mdcapp.domain.service.UsageQuotaService
 import com.mdcapp.domain.usescases.clientsusecase.GetClientsUseCase
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +15,7 @@ import kotlinx.coroutines.launch
 
 class AddClientViewModel(
     private val clientUseCase: GetClientsUseCase,
+    private val quotaService: UsageQuotaService,
     private val analytics: AnalyticsService
 ) : ViewModel() {
 
@@ -28,7 +31,8 @@ class AddClientViewModel(
         val suggestedId: String = "",
         val loadedClient: ClientModel? = null,
         val error: String? = null,
-        val isSuccess: Boolean = false
+        val isSuccess: Boolean = false,
+        val quotaLimitReached: QuotaCheckResult.LimitReached? = null
     )
 
     fun loadNextId() {
@@ -75,6 +79,20 @@ class AddClientViewModel(
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
             try {
+                // Verificar cuota al crear un cliente nuevo
+                if (id.isBlank()) {
+                    val quotaCheck = quotaService.checkCanAddClient()
+                    if (quotaCheck is QuotaCheckResult.LimitReached) {
+                        _state.update {
+                            it.copy(
+                                isLoading = false,
+                                quotaLimitReached = quotaCheck
+                            )
+                        }
+                        return@launch
+                    }
+                }
+
                 val client = ClientModel(
                     clientId = id,
                     clientName = name.trim(),
@@ -110,6 +128,10 @@ class AddClientViewModel(
                 }
             }
         }
+    }
+
+    fun clearQuotaDialog() {
+        _state.update { it.copy(quotaLimitReached = null) }
     }
 
     fun resetState() {
